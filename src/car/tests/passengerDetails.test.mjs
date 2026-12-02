@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {resizePassengerDetails as resize,normalizedPassengerDetails as normalize} from '../passengerDetails.js';
+const a={fullName:' Nguyễn Văn A ',department:' IT '},b={fullName:'B',department:'QA'};
+assert.equal(resize([],3).length,3);assert.deepEqual(resize([a,b],1),[a]);assert.deepEqual(resize([a],2)[0],a);assert.equal(resize([a],100).length,100);assert.deepEqual(resize([a],101),[a]);assert.deepEqual(resize([a],''),[a]);assert.equal(normalize([],1),null);assert.equal(normalize([a,b],1),null);assert.equal(normalize([null],1),null);assert.equal(normalize([{fullName:' ',department:'IT'}],1),null);assert.equal(normalize([{fullName:'A',department:' '}],1),null);assert.equal(normalize([{fullName:'a'.repeat(151),department:'IT'}],1),null);assert.deepEqual(normalize([a,b],2),[{fullName:'Nguyễn Văn A',department:'IT'},b]);assert.equal(normalize([a],0),null);assert.equal(normalize([a],1.5),null);
+console.log('15 passenger form assertions PASS');
+
+const {requesterPassengerDetails:build}=await import('../passengerDetails.js');
+const requester={fullName:' Original requester ',department:' IT '};
+const self={fullName:'Original requester',department:'IT'};
+assert.deepEqual(build([],1,requester),[self]);
+assert.deepEqual(build([a],1,requester),[self]);
+assert.deepEqual(build([],1,{fullName:'A',department:''}),[{fullName:'A',department:''}]);
+assert.deepEqual(build([a,b],2,requester),[self,b]);
+assert.equal(build(resize([],2),2,requester),null);
+assert.equal(build([a,{fullName:'B',department:''}],2,requester),null);
+assert.equal(build([a],2,requester),null);
+assert.equal(build([],1,null),null);
+assert.equal(build([],0,requester),null);
+assert.deepEqual(build(resize([a,b],1),1,requester),[self]);
+const fs=await import('node:fs');
+const source=fs.readFileSync(new URL('../NewCarRequestPage.jsx',import.meta.url),'utf8');
+assert.match(source,/validPassengers&&Number\(form.passengers\)>1&&<Section/);
+assert.match(source,/form.passengerDetails.slice\(1\).map/);
+assert.match(source,/const i=index\+1/);
+assert.match(source,/const requester=editing\?\{fullName:editing.requesterName,email:editing.requesterEmail,department:editing.department\}:user/);
+assert.equal((source.match(/requesterPassengerDetails\(form.passengerDetails/g)||[]).length,2);
+console.log('15 requester-first assertions PASS');

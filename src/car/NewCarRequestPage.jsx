@@ -1,0 +1,93 @@
+import { resizePassengerDetails, requesterPassengerDetails } from "./passengerDetails.js";
+import { canEditCarRequest } from './approvalPermissions.js';
+import { isCompanyManagerEmail } from './managerEmail.js';
+import { t as uiText, useLanguage } from '../i18n/language';
+import { useEffect, useState, useRef } from 'react';
+import { Alert, Autocomplete, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography, Divider, Avatar, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { EmailOutlined, PersonOutlineOutlined, SendOutlined, MyLocationOutlined, LocationOnOutlined, EventOutlined, GroupsOutlined, ArrowForwardRounded, SwapHorizRounded } from '@mui/icons-material';
+import { useAuth } from '../context/AuthContext';
+import { carApi, toLocalInput } from './CarShared';
+const initial=()=>({pickupAt:toLocalInput(Date.now()+3600000),returnAt:'',roundTrip:false,preferredReturnAt:'',pickupLocationId:'',destinationId:'',purpose:'',managerEmail:'',passengers:1,passengerDetails:resizePassengerDetails([],1)});
+const label=x=>x?`${x.name}${x.address?' — '+x.address:''}`:'';
+function Section({icon:Icon,title,children}){
+  useLanguage();
+return <Box component="section" sx={{minWidth:0}}><Stack direction="row" gap={.75} alignItems="center" sx={{mb:1.25}}><Icon fontSize="small" color="primary"/><Typography fontWeight={650} variant="subtitle2">{uiText(title)}</Typography></Stack>{children}</Box>}
+export default function NewCarRequestPage({initialSlot,onClose,onSubmitted,editing=null}){
+  useLanguage();
+
+ const submitLock=useRef(false);
+ const {user}=useAuth();const [form,setForm]=useState(()=>({...initial(),...initialSlot,...(editing?{pickupAt:toLocalInput(editing.pickupAt),returnAt:editing.roundTrip==null?toLocalInput(editing.returnAt):'',roundTrip:editing.roundTrip??false,preferredReturnAt:editing.preferredReturnAt?toLocalInput(editing.preferredReturnAt):'',pickupLocationId:editing.pickupLocationId||'',destinationId:editing.destinationId||'',purpose:editing.purpose||'',managerEmail:editing.managerEmail||'',passengers:editing.passengers,passengerDetails:resizePassengerDetails(editing.passengerDetails,editing.passengers)}: {})})),[locations,setLocations]=useState([]),[locationState,setLocationState]=useState('loading'),[locationError,setLocationError]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[reload,setReload]=useState(0);
+ useEffect(()=>{let alive=true;setLocationState('loading');setLocationError('');carApi.get('/car-locations').then(rows=>{if(alive){setLocations(rows);setLocationState('ready');}}).catch(e=>{if(alive){setLocationError(e.message);setLocationState('error');}});return()=>{alive=false;};},[reload]);
+ const requester=editing?{fullName:editing.requesterName,email:editing.requesterEmail,department:editing.department}:user;
+ const approvedEdit=Boolean(editing&&editing.status!=='PENDING_APPROVAL');
+ const allowedEdit=!editing||canEditCarRequest(editing,user);
+ const [policy,setPolicy]=useState(null),[policyError,setPolicyError]=useState('');
+ const identity=JSON.stringify([user?.id,user?.email,reload]);
+ useEffect(()=>{let alive=true;setPolicy(null);setPolicyError('');
+   if(approvedEdit)return ()=>{alive=false;};
+   carApi.get('/car-bookings/request-policy').then(result=>{
+     if(!alive)return;
+     if(typeof result?.managerEmailRequired!=='boolean')throw new Error('Unable to check manager approval policy.');
+     setPolicy({identity,managerEmailRequired:result.managerEmailRequired});
+   }).catch(e=>{if(alive)setPolicyError(e.message||'Unable to check manager approval policy.');});
+   return()=>{alive=false;};
+ },[identity,reload,approvedEdit]);
+ const policyReady=approvedEdit||(policy!==null&&policy.identity===identity);
+ const exempt=approvedEdit?Boolean(editing.managerApprovalExempt):policyReady&&!policy.managerEmailRequired;
+ const managerEmail=form.managerEmail.trim();
+ const validManagerEmail=isCompanyManagerEmail(managerEmail);
+ const selfManager=Boolean(managerEmail&&user?.email&&managerEmail.toLowerCase()===user.email.trim().toLowerCase());
+ const patch=(key,value)=>{setForm(f=>({...f,[key]:value,...(key==='passengers'?{passengerDetails:resizePassengerDetails(f.passengerDetails,value)}:{})}));setError('');};const field=key=>e=>patch(key,e.target.value);
+ const from=locations.find(x=>x.id===form.pickupLocationId&&x.active&&x.pickupAllowed),to=locations.find(x=>x.id===form.destinationId&&x.active&&x.destinationAllowed);
+ const same=Boolean(from&&to&&from.id===to.id);
+ const pickupOptions=locations.filter(x=>x.active&&x.pickupAllowed),destinationOptions=locations.filter(x=>x.active&&x.destinationAllowed);
+ async function submit(e){e.preventDefault();setError('');if(busy||submitLock.current)return;
+   if(!allowedEdit){setError("You do not have permission to edit this request.");return;}
+   if(!policyReady){setError("Unable to check manager approval policy.");return;}
+   if(!approvedEdit&&!exempt&&(!validManagerEmail||selfManager)){setError(selfManager?'You cannot approve your own request.':'Enter a valid manager email ending in @youngonevn.com.');return;}
+   if(!from||!to||same){setError('Choose different pickup and destination locations.');return;}
+   if(!form.pickupAt||(form.roundTrip&&form.preferredReturnAt&&!(new Date(form.preferredReturnAt)>new Date(form.pickupAt)))){setError('Preferred return pickup must be later than departure.');return;}
+   if(new Date(form.pickupAt)<=new Date()){setError('Pickup must be in the future.');return;}
+   const passengers=Number(form.passengers);if(!Number.isInteger(passengers)||passengers<1||passengers>100){setError('Enter a whole number of passengers from 1 to 100.');return;}
+   const passengerDetails=requesterPassengerDetails(form.passengerDetails,passengers,requester);if(!passengerDetails){setError("Enter the full name and department of each accompanying passenger.");return;}
+   if(!form.purpose.trim()){setError('Enter the purpose of the trip.');return;}
+   submitLock.current=true;setBusy(true);try{const date=s=>s.length===16?s+':00':s;const payload={pickupLocationId:from.id,destinationId:to.id,pickupAt:approvedEdit&&form.pickupAt===toLocalInput(editing.pickupAt)?editing.pickupAt:date(form.pickupAt),returnAt:null,roundTrip:form.roundTrip,preferredReturnAt:form.roundTrip&&form.preferredReturnAt?(approvedEdit&&editing.preferredReturnAt&&form.preferredReturnAt===toLocalInput(editing.preferredReturnAt)?editing.preferredReturnAt:date(form.preferredReturnAt)):null,purpose:form.purpose.trim(),managerEmail:approvedEdit?(editing.managerEmail||null):exempt?null:form.managerEmail.trim(),passengers,passengerDetails};if(editing)await carApi.patch(`/car-bookings/${encodeURIComponent(editing.id)}/edit`,{request:payload,version:editing.version??null});else await carApi.post('/car-bookings',payload);onSubmitted();}catch(e){setError(e.message);if(exempt)setReload(x=>x+1);}finally{submitLock.current=false;setBusy(false);}
+ }
+ function locationSelect(key,options,value,title,Icon){return <Autocomplete options={options} value={value||null} onChange={(_,x)=>patch(key,x?.id||'')} getOptionLabel={label} isOptionEqualToValue={(a,b)=>a.id===b.id} loading={locationState==='loading'} disabled={busy||locationState!=='ready'} noOptionsText={uiText("No matching locations")} loadingText={uiText("Loading…")} openText={uiText("Open")} closeText={uiText("Close")} clearText={uiText("Clear")} renderOption={(props,x)=><li {...props} key={x.id}><Stack direction="row" gap={1} alignItems="center"><Icon color="primary"/><Box><Typography variant="body2" fontWeight={700}>{x.name}</Typography><Typography variant="caption" color="text.secondary">{x.address}</Typography></Box></Stack></li>} renderInput={params=><TextField {...params} required label={title} placeholder={uiText("Search name or address")} size="small" InputProps={{...params.InputProps,startAdornment:<><Icon fontSize="small" color="primary" sx={{mr:.5}}/>{params.InputProps.startAdornment}</>,endAdornment:<>{locationState==='loading'&&<CircularProgress size={15}/>} {params.InputProps.endAdornment}</>}}/>}/>;}
+ const validTime=Boolean(form.pickupAt&&new Date(form.pickupAt)>new Date()&&(!form.roundTrip||!form.preferredReturnAt||new Date(form.preferredReturnAt)>new Date(form.pickupAt)));
+ const validPassengers=Number.isInteger(Number(form.passengers))&&Number(form.passengers)>=1&&Number(form.passengers)<=100;
+ const canSubmit=Boolean(allowedEdit&&policyReady&&(approvedEdit||exempt||(validManagerEmail&&!selfManager))&&locationState==='ready'&&from&&to&&!same&&validTime&&validPassengers&&requesterPassengerDetails(form.passengerDetails,Number(form.passengers),requester)&&form.purpose.trim()&&!busy);
+ return <Dialog open onClose={busy?undefined:onClose} disableEscapeKeyDown={busy} fullWidth maxWidth="md" PaperProps={{sx:{width:880,maxWidth:'calc(100vw - 48px)'}}} aria-labelledby="new-car-title">
+ <DialogTitle id="new-car-title">{uiText(editing?"Edit request":"New Car Request")}</DialogTitle>
+ <DialogContent dividers sx={{p:2}}><Box component="form" id="new-car-request-form" onSubmit={submit}>
+ <Stack spacing={1.75}>
+ <Stack direction="row" alignItems="center" gap={1.25} sx={{minWidth:0,flexWrap:'wrap'}}>
+ <Avatar sx={{width:36,height:36,bgcolor:'#E5EEF3',color:'primary.main'}}><PersonOutlineOutlined fontSize="small"/></Avatar>
+ <Box sx={{flex:'1 1 240px',minWidth:0}}><Typography fontWeight={650}>{editing?.requesterName||user?.fullName||user?.name||user?.username||'Requester'}</Typography><Typography variant="caption" color="text.secondary" sx={{overflowWrap:'anywhere'}}>{editing?.requesterEmail||user?.email}</Typography></Box>
+ {exempt?<Alert severity="success" sx={{flex:'1 1 300px',py:0}}>{uiText("Manager approval not required")}</Alert>:policyReady?<TextField size="small" required type="email" label={uiText("Manager email")} placeholder="manager@youngonevn.com" value={form.managerEmail} onChange={field('managerEmail')} disabled={busy||approvedEdit} error={!approvedEdit&&Boolean(managerEmail&&(!validManagerEmail||selfManager))} helperText={approvedEdit?undefined:selfManager?uiText("You cannot approve your own request."):managerEmail&&!validManagerEmail?uiText("Enter a valid manager email ending in @youngonevn.com."):undefined} InputProps={{startAdornment:<EmailOutlined fontSize="small" color="action" sx={{mr:.75}}/>}} sx={{flex:'1 1 300px',minWidth:0}} inputProps={{maxLength:254}}/>:!policyError?<CircularProgress size={20}/>:null}
+ </Stack>
+ {policyError&&<Alert severity="error" action={<Button color="inherit" size="small" onClick={()=>setReload(x=>x+1)}>{uiText("Retry")}</Button>}>{uiText(policyError)}</Alert>}
+ {editing&&<Alert severity="info">{uiText(approvedEdit?"Approval is retained. Changes to the schedule, route, trip type or increased passengers require dispatch again.":"Updates the pending request.")}</Alert>}
+ {error&&<Alert severity="error">{uiText(error)}</Alert>}
+ <Divider/>
+ <ToggleButtonGroup exclusive fullWidth size="small" value={form.roundTrip?'round':'one'} onChange={(_,value)=>{if(value)patch('roundTrip',value==='round');}} disabled={busy} aria-label={uiText("Trip type")}>
+ <ToggleButton value="one"><ArrowForwardRounded sx={{mr:.75}}/>{uiText("One Way")}</ToggleButton><ToggleButton value="round"><SwapHorizRounded sx={{mr:.75}}/>{uiText("Round Trip")}</ToggleButton></ToggleButtonGroup>
+ <Section icon={LocationOnOutlined} title={uiText("Route")}>
+ {locationError&&<Alert severity="error" action={<Button color="inherit" size="small" onClick={()=>setReload(x=>x+1)}>{uiText("Retry")}</Button>} sx={{mb:1}}>{uiText(locationError)}</Alert>}
+ {locationState==='ready'&&(!pickupOptions.length||!destinationOptions.length)&&<Alert severity="warning" sx={{mb:1}}>{uiText("No pickup or destination options available. Ask Admin to add locations.")}</Alert>}
+ <Box className="compact-form-grid">{locationSelect('pickupLocationId',pickupOptions,from,'Pickup location',MyLocationOutlined)}{locationSelect('destinationId',destinationOptions,to,'Destination',LocationOnOutlined)}</Box>
+ {same&&<Typography variant="caption" color="error.main" sx={{display:'block',mt:.5}}>{uiText("Pickup and destination must be different.")}</Typography>}
+ </Section>
+ <Section icon={EventOutlined} title={uiText("Schedule")}>
+ <Box sx={{display:'grid',gridTemplateColumns:{xs:'minmax(0, 1fr)',sm:'repeat(2, minmax(0, 1fr))'},gap:'16px',alignItems:'start',pt:1.25,'& > *':{minWidth:0}}}>
+ <TextField size="small" fullWidth required type="datetime-local" label={uiText("Pickup date and time")} InputLabelProps={{shrink:true}} value={form.pickupAt} onChange={field('pickupAt')} inputProps={{min:toLocalInput(Date.now())}} error={Boolean(form.pickupAt&&new Date(form.pickupAt)<=new Date())} helperText={form.pickupAt&&new Date(form.pickupAt)<=new Date()?uiText("Pickup must be in the future."):uiText("Overlap checks use a provisional one-hour trip until dispatch confirms the schedule.")} disabled={busy}/>
+ <TextField fullWidth size="small" type="number" required label={uiText("Passengers")} value={form.passengers} inputProps={{min:1,max:100,step:1}} onChange={field('passengers')} error={!validPassengers} helperText={!validPassengers?uiText("Enter 1–100 whole passengers."):undefined} disabled={busy}/>
+ {form.roundTrip&&<TextField size="small" fullWidth type="datetime-local" label={uiText("Preferred return pickup (optional)")} InputLabelProps={{shrink:true}} value={form.preferredReturnAt} onChange={field('preferredReturnAt')} inputProps={{min:form.pickupAt}} disabled={busy} error={Boolean(form.preferredReturnAt&&new Date(form.preferredReturnAt)<=new Date(form.pickupAt))}/>}
+ </Box></Section>
+ <TextField fullWidth size="small" required multiline minRows={1} maxRows={3} label={uiText("Purpose of trip")} value={form.purpose} onChange={field('purpose')} disabled={busy}/>
+ {validPassengers&&Number(form.passengers)>1&&<Section icon={GroupsOutlined} title={uiText("Passenger list")}>
+ <Typography variant="caption" color="text.secondary" sx={{display:"block",mb:1}}>{uiText("Passenger 1 is the requester.")} {requester?.fullName||requester?.name||requester?.email}</Typography>
+ <Stack spacing={1}>{form.passengerDetails.slice(1).map((row,index)=>{const i=index+1;return <Stack key={i} direction="row" gap={1} alignItems="center"><Typography variant="caption" sx={{width:24}}>{i+1}.</Typography>{['fullName','department'].map(key=><TextField key={key} size="small" fullWidth required label={uiText(key==='fullName'?'Full name':'Passenger department')} value={row[key]} disabled={busy} inputProps={{maxLength:150}} onChange={e=>{const value=e.target.value;setForm(old=>({...old,passengerDetails:old.passengerDetails.map((p,j)=>j===i?{...p,[key]:value}:p)}));setError('');}}/>)}</Stack>})}</Stack>
+ </Section>}
+ </Stack></Box></DialogContent><DialogActions><Button disabled={busy} onClick={onClose}>{uiText("Cancel")}</Button><Button type="submit" form="new-car-request-form" variant="contained" startIcon={<SendOutlined/>} disabled={!canSubmit}>{busy?uiText("Submitting…"):uiText(editing?"Save changes":exempt?"Submit Request":"Submit for Approval")}</Button></DialogActions></Dialog>;
+}

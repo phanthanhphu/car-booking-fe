@@ -1,0 +1,10 @@
+.cb-language-switch { display:inline-flex; flex-shrink:0; align-items:center; gap:2px; padding:3px; border:1px solid #d9e1e8; border-radius:4px; background:#fff; color:#2e5b7a; height:34px; box-sizing:border-box; white-space:nowrap; }
+.cb-language-switch > svg { margin:0 4px; width:18px; height:18px; }
+.cb-language-switch > button { line-height:1.2; font-family:inherit; font-size:12px; font-weight:600; padding:5px 8px; border:0; border-radius:3px; color:#52677d; background:transparent; cursor:pointer; }
+.cb-language-switch > button[aria-pressed=true] { background:#2e5b7a; color:#fff; }
+.cb-language-switch > button:focus-visible { outline:2px solid #2e5b7a; outline-offset:2px; }
+.cb-login-language { position:absolute; top:18px; right:22px; z-index:2; }
+.cb-login-panel { position:relative; }
+html[lang=vi] .cb-login-modes button { white-space:normal; line-height:1.25; }
+html[lang=vi] .cb-login-hero-content h1 { font-size:clamp(34px,3.6vw,62px); }
+html[lang=vi] .cb-login-footer { gap:8px; }

@@ -1,0 +1,27 @@
+/* Match the booking's actual duration; never enlarge it into the next slot. */
+.calendar-event {
+  position: absolute; z-index: 1; box-sizing: border-box; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch;
+  border: 1px solid var(--event-color); border-left-width: 3px; border-radius: 3px;
+  background: #F0F5F9; color: #1E3A52; padding: 3px 4px; margin: 0;
+  font-family: inherit; text-align: left; overflow: hidden; cursor: pointer;
+}
+.calendar-event:hover, .calendar-event:focus-visible { background: #E1EBF2; z-index: 2; }
+.calendar-event:focus-visible { outline: 2px solid #1E3A52; outline-offset: -2px; }
+.calendar-event > span { display: block; flex: 0 0 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calendar-event-time { font-size: 11px; line-height: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.calendar-event-destination { font-size: 12px; line-height: 15px; font-weight: 650; }
+.calendar-event-meta { font-size: 11px; line-height: 13px; }
+.calendar-event-status { font-size: 11px; line-height: 13px; color: var(--event-color); font-weight: 600; }
+.calendar-event[data-density="medium"] { padding: 1px 4px; }
+.calendar-event[data-density="medium"] .calendar-event-destination { line-height: 14px; }
+.calendar-event[data-density="medium"] .calendar-event-time, .calendar-event[data-density="medium"] .calendar-event-status { line-height: 12px; }
+.calendar-event[data-density="compact"] { padding: 1px 4px; }
+.calendar-event[data-density="compact"] .calendar-event-time { line-height: 12px; }
+.calendar-event[data-density="compact"] .calendar-event-destination { line-height: 14px; }
+.calendar-event[data-density="single"] { padding: 0 3px; }
+.calendar-event[data-density="single"] .calendar-event-time { line-height: 12px; }
+.calendar-event[data-density="marker"] { padding: 0; border: 0; border-radius: 1px; background: var(--event-color); }
+
+/* Ownership is a separate signal; the status color still describes the trip. */
+.calendar-event[data-mine="true"] { box-shadow: inset 0 0 0 1px #2E5B7A; }

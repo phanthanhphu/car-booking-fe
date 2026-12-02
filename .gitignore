@@ -1,0 +1,25 @@
+node_modules/
+**/node_modules/
+
+dist/
+**/dist/
+
+build/
+**/build/
+
+.vite/
+**/.vite/
+
+.idea/
+**/.idea/
+
+.vscode/
+**/.vscode/
+
+# =========================
+# Frontend deployment env
+# =========================
+# VITE_* values are public at build time. Keep the root .env in Git
+# so a fresh server pull can build the FE without recreating it.
+.env.*
+!.env

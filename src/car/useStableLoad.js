@@ -1,0 +1,50 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { authStorage } from '../routes/globalApi';
+import { createRefreshQueue, retainEqual } from './stableRefresh';
+
+// Initial skeleton only. Keep last successful data through polling and network
+// failures; discard it when the endpoint/filter or authenticated session changes.
+export function useStableLoad(key, loader, { initial = null, pollMs = 30000, enabled = true, pause = false, tick = false } = {}) {
+  const token = authStorage.getToken();
+  const scope = JSON.stringify([token, key]);
+  const [snapshot, setSnapshot] = useState(null);
+  const [issue, setIssue] = useState(null);
+  const [requestScope, setRequestScope] = useState(null);
+  const controller = useRef(null);
+  const [,setClock] = useState(0);
+  const pauseRef = useRef(pause);
+  pauseRef.current = pause;
+  const refresh = useCallback(() => controller.current?.refresh(false) || Promise.resolve(), []);
+  const setError = useCallback(message => setIssue({ scope, message }), [scope]);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    const queue = createRefreshQueue(async background => {
+      if (!live || authStorage.getToken() !== token) return;
+      if (!background) setRequestScope(scope);
+      try {
+        const data = await loader();
+        if (!live || authStorage.getToken() !== token) return;
+        setSnapshot(old => old?.scope === scope && retainEqual(old.data, data) === old.data ? old : { scope, data });
+        setIssue(old => old?.scope === scope && old.message === '' ? old : { scope, message: '' });
+      } catch (e) {
+        if (live && authStorage.getToken() === token) {
+          // Do not display previously authorized data after explicit access denial.
+          if ([401, 403].includes(e.status)) setSnapshot(old => old?.scope === scope ? null : old);
+          setIssue(old => old?.scope === scope && old.message === e.message ? old : { scope, message: e.message || 'Unable to refresh data.' });
+        }
+      } finally { if (live) { if (!background) setRequestScope(null); if (background && tick) setClock(n=>n+1); } }
+    });
+    controller.current = queue;
+    queue.refresh();
+    const timer = pollMs > 0 ? window.setInterval(() => {
+      if (!document.hidden && !pauseRef.current) queue.refresh(true);
+    }, pollMs) : null;
+    const onEdit = () => { if (!pauseRef.current) void queue.refresh(false); };
+    window.addEventListener('car-booking:request-edited', onEdit);
+    return () => { window.removeEventListener('car-booking:request-edited', onEdit); live = false; queue.dispose(); if (timer !== null) window.clearInterval(timer); if (controller.current === queue) controller.current = null; };
+  }, [scope, token, enabled, pollMs, tick]);
+  const loaded = enabled && snapshot?.scope === scope;
+  const error = issue?.scope === scope ? issue.message : '';
+  return { data: loaded ? snapshot.data : initial, loaded, loading: enabled && !loaded && !error, refreshing: requestScope === scope, error, setError, refresh };
+}

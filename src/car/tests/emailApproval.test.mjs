@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {canReviewBooking,canEditCarRequest,designatedReviewer} from '../approvalPermissions.js';
+const b={id:'r',status:'PENDING_APPROVAL',requesterId:'owner',managerEmail:'manager@youngonevn.com',managerId:'m'};
+const m={id:'m',role:'USER',email:'MANAGER@YOUNGONEVN.COM'};
+let n=0;function eq(a,b){assert.equal(a,b);n++;}
+eq(canReviewBooking(b,m),true);eq(designatedReviewer(b,m),true);
+eq(canReviewBooking({...b,managerId:null},m),true);
+eq(canReviewBooking(b,{...m,id:'other'}),false);
+eq(canReviewBooking(b,{...m,email:'other@youngonevn.com'}),false);
+eq(canReviewBooking({...b,requesterId:'m'},m),false);
+eq(canReviewBooking(b,{...m,role:'VIEWER'}),false);
+eq(canReviewBooking(b,{...m,enabled:false}),false);
+eq(canReviewBooking(b,{...m,role:'ROOM_MANAGER'}),true);
+eq(canReviewBooking(b,{id:'admin',role:'ADMIN'}),true);
+eq(designatedReviewer(b,{id:'admin',role:'ADMIN'}),false);
+eq(canReviewBooking({...b,status:'APPROVED'},m),false);
+eq(canEditCarRequest({...b,status:'APPROVED',approvedById:'m'},m),true);
+eq(canEditCarRequest({...b,status:'ASSIGNED',approvedById:'m'},m),true);
+eq(canEditCarRequest({...b,status:'APPROVED',approvedById:'other'},m),false);
+eq(canEditCarRequest({...b,status:'IN_PROGRESS',approvedById:'m'},m),false);
+eq(canEditCarRequest({...b,status:'APPROVED',approvedById:'m'}, {...m,role:'VIEWER'}),false);
+console.log(`${n} scoped review/edit permission assertions PASS`);

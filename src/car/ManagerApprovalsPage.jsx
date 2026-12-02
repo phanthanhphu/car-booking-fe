@@ -1,0 +1,43 @@
+import { canEditCarRequest } from './approvalPermissions.js';
+import NewCarRequestPage from './NewCarRequestPage';
+import EditOutlined from '@mui/icons-material/EditOutlined';
+import { IconButton, Tooltip } from '@mui/material';
+import { canManageCars } from '../auth/roles.js';
+import { t as uiText, useLanguage } from '../i18n/language';
+import { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { Box, Tab, Tabs } from '@mui/material';
+import { CarPanel, CarTitle, Message, ReloadButton, useCarLoad } from './CarShared';
+import CarBookingTable from './CarBookingTable';
+import DeleteRequestDialog, {DeleteRequestAction} from './DeleteRequestDialog';
+import { Stack } from '@mui/material';
+import ApprovalDialog, { ApprovalActions } from './ApprovalDialog';
+export default function ManagerApprovalsPage() {
+  useLanguage();
+  const { user } = useAuth();
+  const isAdmin = canManageCars(user);
+  const { rows, loading, refreshing, error, refresh } = useCarLoad('/car-bookings/manager');
+  const [tab,setTab]=useState(0);
+  const [decision,setDecision]=useState(null);
+  const [deleting,setDeleting]=useState(null);
+  const [editing,setEditing]=useState(null);
+  const editAction=b=>canEditCarRequest(b,user)&&<Tooltip title={uiText("Edit request")}><IconButton size="small" aria-label={uiText("Edit request")} onClick={()=>setEditing(b)}><EditOutlined fontSize="small"/></IconButton></Tooltip>;
+  const deleteAction=b=><DeleteRequestAction booking={b} user={user} disabled={Boolean(decision||deleting)} onDelete={setDeleting}/>;
+  const [success,setSuccess]=useState('');
+  function completed(message){setDecision(null);setSuccess(message);void refresh();}
+  const pending = rows.filter((r) => r.status === 'PENDING_APPROVAL');
+  return <Box className="desktop-workspace">
+    <CarTitle title={uiText("Manager Approvals")} subtitle={uiText(isAdmin ? "Review all car requests" : "Review requests addressed to your registered Manager email.")} action={<ReloadButton loading={loading||refreshing} onClick={refresh}/>}/>
+    <Message error={error} success={success}/>
+    <Tabs value={tab} onChange={(_,v)=>setTab(v)} sx={{flexShrink:0}}><Tab label={`${uiText("Pending")} (${pending.length})`}/><Tab label={`${uiText("History")} (${rows.length-pending.length})`}/></Tabs>
+    {tab===0&&<CarPanel sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
+      <CarBookingTable rows={pending} showRequester showManager loading={loading} emptyTitle={uiText("No approvals waiting")} actions={b=><Stack direction="row" flexWrap="wrap" justifyContent="flex-end" gap={.25}><ApprovalActions booking={b} user={user} disabled={Boolean(decision)} onDecision={d=>{setSuccess('');setDecision(d);}}/>{deleteAction(b)}</Stack>}/>
+    </CarPanel>}
+    {tab===1&&<CarPanel sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
+      <CarBookingTable rows={rows.filter((r) => r.status !== 'PENDING_APPROVAL')} showRequester showManager loading={loading} emptyTitle={uiText("No previous decisions")} actions={b=><Stack direction="row" justifyContent="flex-end">{editAction(b)}{deleteAction(b)}</Stack>}/>
+    </CarPanel>}
+    {editing&&<NewCarRequestPage key={editing.id} editing={editing} onClose={()=>setEditing(null)} onSubmitted={()=>{setEditing(null);completed("Request updated successfully.");}}/>}
+    {deleting&&<DeleteRequestDialog booking={deleting} user={user} onClose={()=>setDeleting(null)} onCompleted={()=>{setDeleting(null);setSuccess("Request deleted successfully.");void refresh();}}/>}
+    {decision&&<ApprovalDialog decision={decision} user={user} onClose={()=>setDecision(null)} onCompleted={completed}/>}
+  </Box>;
+}
