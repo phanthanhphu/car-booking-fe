@@ -5,6 +5,7 @@ import { resizePassengerDetails, normalizedPassengerDetails, initialPassengerDet
 import PassengerEditor from "./PassengerEditor";
 import { canEditCarRequest } from './approvalPermissions.js';
 import { isCompanyManagerEmail } from './managerEmail.js';
+import { APPROVER_NOT_FOUND } from './managerDirectory.js';
 import { tr, t as uiText, useLanguage } from '../i18n/language';
 import { useEffect, useState, useRef } from 'react';
 import { useRealtimeRefresh } from './useRealtimeRefresh';
@@ -41,7 +42,9 @@ export default function NewCarRequestPage({initialSlot,onClose,onSubmitted,editi
  },[identity,reload,approvedEdit]);
  const policyReady=approvedEdit||(policy!==null&&policy.identity===identity);
  const exempt=approvedEdit?Boolean(editing.managerApprovalExempt):policyReady&&!policy.managerEmailRequired;
+ const [managerValidation,setManagerValidation]=useState(null);
  const managerEmail=form.managerEmail.trim();
+ const managerValidated=Boolean(managerEmail&&managerValidation?.reload===reload&&managerValidation?.email?.toLowerCase()===managerEmail.toLowerCase());
  const validManagerEmail=isCompanyManagerEmail(managerEmail);
  const selfManager=Boolean(managerEmail&&user?.email&&managerEmail.toLowerCase()===user.email.trim().toLowerCase());
  const patch=(key,value)=>{setForm(f=>({...f,[key]:value,...(key==='passengers'?{passengerDetails:resizePassengerDetails(f.passengerDetails,value)}:{})}));setError('');};const field=key=>e=>patch(key,e.target.value);
@@ -52,6 +55,7 @@ export default function NewCarRequestPage({initialSlot,onClose,onSubmitted,editi
    if(!allowedEdit){setError("You do not have permission to edit this request.");return;}
    if(!policyReady){setError("Unable to check manager approval policy.");return;}
    if(!approvedEdit&&!exempt&&(!validManagerEmail||selfManager)){setError(selfManager?'You cannot approve your own request.':'Enter a valid manager email ending in @youngonevn.com.');return;}
+   if(!approvedEdit&&!exempt&&!managerValidated){setError(APPROVER_NOT_FOUND);return;}
    if(!from||!to||same){setError('Choose different pickup and destination locations.');return;}
    if(!form.pickupAt||(form.roundTrip&&form.preferredReturnAt&&!(companyInstant(form.preferredReturnAt)>companyInstant(form.pickupAt)))){setError('Preferred return pickup must be later than departure.');return;}
    if(companyInstant(form.pickupAt)<=Date.now()){setError('Pickup must be in the future.');return;}
@@ -63,7 +67,7 @@ export default function NewCarRequestPage({initialSlot,onClose,onSubmitted,editi
  function locationSelect(key,options,value,title,Icon){return <Autocomplete options={options} value={value||null} onChange={(_,x)=>patch(key,x?.id||'')} getOptionLabel={label} isOptionEqualToValue={(a,b)=>a.id===b.id} loading={locationState==='loading'} disabled={busy||locationState!=='ready'} noOptionsText={uiText("No matching locations")} loadingText={uiText("Loading…")} openText={uiText("Open")} closeText={uiText("Close")} clearText={uiText("Clear")} renderOption={(props,x)=><li {...props} key={x.id}><Stack direction="row" gap={1} alignItems="center"><Icon color="primary"/><Box><Typography variant="body2" fontWeight={700}>{x.name}</Typography><Typography variant="caption" color="text.secondary">{x.address}</Typography></Box></Stack></li>} renderInput={params=><TextField {...params} required label={title} placeholder={uiText("Search name or address")} size="small" InputProps={{...params.InputProps,startAdornment:<><Icon fontSize="small" color="primary" sx={{mr:.5}}/>{params.InputProps.startAdornment}</>,endAdornment:<>{locationState==='loading'&&<CircularProgress size={15}/>} {params.InputProps.endAdornment}</>}}/>}/>;}
  const validTime=Boolean(form.pickupAt&&companyInstant(form.pickupAt)>Date.now()&&(!form.roundTrip||!form.preferredReturnAt||companyInstant(form.preferredReturnAt)>companyInstant(form.pickupAt)));
  const validPassengers=Number.isInteger(Number(form.passengers))&&Number(form.passengers)>=1&&Number(form.passengers)<=100;
- const canSubmit=Boolean(allowedEdit&&policyReady&&(approvedEdit||exempt||(validManagerEmail&&!selfManager))&&locationState==='ready'&&from&&to&&!same&&validTime&&validPassengers&&normalizedPassengerDetails(form.passengerDetails,Number(form.passengers))&&form.purpose.trim()&&!busy);
+ const canSubmit=Boolean(allowedEdit&&policyReady&&(approvedEdit||exempt||(validManagerEmail&&!selfManager&&managerValidated))&&locationState==='ready'&&from&&to&&!same&&validTime&&validPassengers&&normalizedPassengerDetails(form.passengerDetails,Number(form.passengers))&&form.purpose.trim()&&!busy);
  return <Dialog open onClose={busy?undefined:onClose} disableEscapeKeyDown={busy} fullWidth maxWidth="md" PaperProps={{sx:{width:880,maxWidth:'calc(100vw - 48px)'}}} aria-labelledby="new-car-title">
  <DialogTitle id="new-car-title">{uiText(editing?"Edit request":"New Car Request")}</DialogTitle>
  <DialogContent dividers sx={{p:2}}><Box component="form" id="new-car-request-form" onSubmit={submit}>
@@ -71,7 +75,7 @@ export default function NewCarRequestPage({initialSlot,onClose,onSubmitted,editi
  <Stack direction="row" alignItems="center" gap={1.25} sx={{minWidth:0,flexWrap:'wrap'}}>
  <Avatar sx={{width:36,height:36,bgcolor:'#E5EEF3',color:'primary.main'}}><PersonOutlineOutlined fontSize="small"/></Avatar>
  <Box sx={{flex:'1 1 240px',minWidth:0}}><Typography fontWeight={650}>{editing?.requesterName||user?.fullName||user?.name||user?.username||'Requester'}</Typography><Typography variant="caption" color="text.secondary" sx={{overflowWrap:'anywhere'}}>{editing?.requesterEmail||user?.email}</Typography>{requester?.department&&<Typography variant="caption" display="block" color="text.secondary">{requester.department}</Typography>}</Box>
- {exempt?<Alert severity="success" sx={{flex:'1 1 300px',py:0}}>{uiText("Manager approval not required")}</Alert>:policyReady?<ManagerDirectorySelect email={form.managerEmail} onSelect={v=>patch("managerEmail",v)} disabled={busy||approvedEdit} reload={reload} error={!approvedEdit&&Boolean(managerEmail&&(!validManagerEmail||selfManager))} helperText={approvedEdit?undefined:selfManager?uiText("You cannot approve your own request."):managerEmail&&!validManagerEmail?uiText("Enter a valid manager email ending in @youngonevn.com."):undefined}/>:!policyError?<CircularProgress size={20}/>:null}
+ {exempt?<Alert severity="success" sx={{flex:'1 1 300px',py:0}}>{uiText("Manager approval not required")}</Alert>:policyReady?<ManagerDirectorySelect email={form.managerEmail} onSelect={v=>patch("managerEmail",v)} onValidationChange={setManagerValidation} disabled={busy} readOnly={approvedEdit} reload={reload} error={!approvedEdit&&Boolean(managerEmail&&(!validManagerEmail||selfManager))} helperText={approvedEdit?undefined:selfManager?uiText("You cannot approve your own request."):managerEmail&&!validManagerEmail?uiText("Enter a valid manager email ending in @youngonevn.com."):undefined}/>:!policyError?<CircularProgress size={20}/>:null}
  </Stack>
  {policyError&&<Alert severity="error" action={<Button color="inherit" size="small" onClick={()=>setReload(x=>x+1)}>{uiText("Retry")}</Button>}>{uiText(policyError)}</Alert>}
  {editing&&<Alert severity="info">{uiText(approvedEdit?"Approval is retained. Changes to the schedule, route, trip type or increased passengers require dispatch again.":"Updates the pending request.")}</Alert>}

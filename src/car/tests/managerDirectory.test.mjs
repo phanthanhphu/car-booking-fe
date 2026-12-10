@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {filterApprovedManagers,findApprovedManager,APPROVER_NOT_FOUND_VI} from '../managerDirectory.js';
+const people=[{fullName:'Nguyễn Văn Đạt',email:'dat@youngonevn.com',department:'IT'},{fullName:'Trần Thị Mai',email:'mai@youngonevn.com',department:'HR'}];
+assert.deepEqual(filterApprovedManagers(people,''),people);
+assert.deepEqual(filterApprovedManagers(people,'n'),[people[0],people[1]]);
+assert.deepEqual(filterApprovedManagers(people,'Nguyen Dat'),[people[0]]);
+assert.deepEqual(filterApprovedManagers(people,'Đạt'),[people[0]]);
+assert.deepEqual(filterApprovedManagers(people,'MAI@YOUNGONEVN.COM'),[people[1]]);
+assert.deepEqual(filterApprovedManagers(people,'unknown@youngonevn.com'),[]);
+assert.equal(findApprovedManager(people,' DAT@youngonevn.com '),people[0]);
+assert.equal(findApprovedManager(people,'Nguyễn Văn Đạt'),null);
+assert.equal(findApprovedManager(people,'unlisted@youngonevn.com'),null);
+assert.match(APPROVER_NOT_FOUND_VI,/liên hệ Admin/);
+console.log('PASS: initial list, single-character, name/email search, Vietnamese accents, exact authorized selection, unknown approver warning');
