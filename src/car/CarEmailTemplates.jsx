@@ -1,11 +1,12 @@
 import {CarHelp} from './CarShared';
 import { t as uiText, useLanguage } from '../i18n/language';
 import { useEffect, useState } from 'react';
+import { useStableLoad } from './useStableLoad';
 import { Alert, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { EditOutlined, PreviewOutlined, RefreshOutlined, SaveOutlined } from '@mui/icons-material';
 import { CarPanel, SectionHeading, Message, carApi } from './CarShared';
 const root = '/admin/mail/car-templates';
-const detailKeys = [ ['requester','Requester'], ['requesterEmail','Requester email'], ['manager','Manager email'], ['route','Route'], ['pickupLocation','Pickup location'], ['destination','Destination'], ['pickup','Pickup time'], ['journeyType','Trip type'], ['return','Return time'], ['purpose','Purpose'], ['passengers','Passengers'], ['vehicle','Vehicle'], ['driver','Driver'], ['driverPhone','Driver phone'], ['status','Status'], ['reason','Reason'], ['deadline','Response deadline'], ['proposedPickup','Proposed pickup'], ['proposedReturn','Proposed return'] ];
+const detailKeys = [ ['requester','Requester'], ['requesterEmail','Requester email'], ['manager','Manager email'], ['route','Route'], ['pickupLocation','Pickup location'], ['destination','Destination'], ['pickup','Pickup time'], ['journeyType','Trip type'], ['journeyLeg','Trip leg'], ['return','Return time'], ['purpose','Purpose'], ['passengers','Passengers'], ['vehicle','Car'], ['driver','Driver'], ['driverPhone','Driver phone'], ['status','Status'], ['reason','Reason'], ['deadline','Response deadline'], ['proposedPickup','Proposed pickup'], ['proposedReturn','Proposed return'] ];
 function Preview({data}) {
   useLanguage();
 
@@ -17,16 +18,13 @@ function Preview({data}) {
 function EventEditor({selected, events}) {
   useLanguage();
 
-  const [editor,setEditor] = useState(null);
   const [draft,setDraft] = useState(null);
   const [draftPreview,setDraftPreview] = useState(null);
   const [busy,setBusy] = useState(false);
-  const [loading,setLoading] = useState(true);
-  const [error,setError] = useState('');
   const [success,setSuccess] = useState('');
   const [dialogError,setDialogError] = useState('');
   const [previewStale,setPreviewStale] = useState(false);
-  useEffect(() => { let active=true;setEditor(null);setLoading(true);setError('');carApi.get(`${root}/${selected}`).then(d=>{if(active)setEditor(d);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;}; },[selected]);
+  const {data:editor,loading,error,refresh}=useStableLoad(`${root}/${selected}`,()=>carApi.get(`${root}/${selected}`),{pause:busy||Boolean(draft)});
   const event=events.find(e=>e.id===selected);
   function open(){setDraft({...editor.fields});setDraftPreview(editor.preview);setDialogError('');setPreviewStale(false);setSuccess('');}
   function close(){if(!busy){setDraft(null);setDialogError('');}}
@@ -38,8 +36,8 @@ function EventEditor({selected, events}) {
     try {
       if(kind==='preview'){setDraftPreview(await carApi.post(`${root}/${selected}/preview`,{fields:draft}));setPreviewStale(false);}
       else {
-        const saved=kind==='reset'?await carApi.delete(`${root}/${selected}`):await carApi.put(`${root}/${selected}`,{fields:draft});
-        setEditor(saved);setDraft(null);setSuccess(kind==='reset'?'Email template restored to default.':'Email template saved. New emails will use the updated content.');
+        kind==='reset'?await carApi.delete(`${root}/${selected}`):await carApi.put(`${root}/${selected}`,{fields:draft});
+        await refresh();setDraft(null);setSuccess(kind==='reset'?'Email template restored to default.':'Email template saved. New emails will use the updated content.');
       }
     }catch(e){setDialogError(e.message);}finally{setBusy(false);}
   }
@@ -87,8 +85,8 @@ function EventEditor({selected, events}) {
 
 const groups=[
  ['New request / Pending approval',['SUBMITTED','MANAGER_REVIEW']],
+ ['Shared Trips',['PASSENGER_UPDATE','PASSENGER_REMOVED','PASSENGER_LIST_CHANGED']],
  ['Request approved',['APPROVED','READY_TO_ASSIGN']],
- ['Admin monitoring',['REQUEST_CREATED_ADMIN','REJECTED_ADMIN']],
  ['Request rejected',['REJECTED']],
  ['Car and driver assigned',['ASSIGNED','DRIVER_ASSIGNED','DRIVER_REASSIGNED','ASSIGNMENT_WITHDRAWN']],
  ['Schedule updated',['SCHEDULE_UPDATED']],
@@ -96,7 +94,6 @@ const groups=[
  ['Proposed time accepted',['PROPOSAL_ACCEPTED']],
  ['Proposed time declined',['PROPOSAL_DECLINED']],
  ['Unable to assign',['UNABLE_TO_ASSIGN']],
- ['Trip completed',['COMPLETED']],
  ['Request cancelled',['CANCELLED','CANCELLED_MANAGER','CANCELLED_ADMIN','DRIVER_CANCELLED']]
 ];
 export default function CarEmailTemplates(){

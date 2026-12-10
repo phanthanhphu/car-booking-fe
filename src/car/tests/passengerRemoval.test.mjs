@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {canRemovePassenger,removalPayload} from '../passengerRemoval.js';
+const b={id:'b',version:4,status:'ASSIGNED',passengers:3,passengerDetails:[{fullName:'Owner'},{fullName:'B'},{fullName:'C'}]};
+for(const role of ['ADMIN','CAR_MANAGER'])for(const status of ['PENDING_APPROVAL','APPROVED','PENDING_ASSIGNMENT','ASSIGNED'])assert.equal(canRemovePassenger({...b,status},{role}),true);
+for(const role of ['USER','ROOM_MANAGER','VIEWER'])assert.equal(canRemovePassenger(b,{role}),false);
+for(const status of ['IN_PROGRESS','COMPLETED','REJECTED','CANCELLED','UNABLE_TO_ASSIGN'])assert.equal(canRemovePassenger({...b,status},{role:'ADMIN'}),false);
+for(const changes of [{startedAt:'now'},{adminDeletedAt:'now'},{version:null},{passengers:1,passengerDetails:[b.passengerDetails[0]]},{passengerDetails:null},{passengers:4},{passengerDetails:[{fullName:' '},...b.passengerDetails.slice(1)]}])assert.equal(canRemovePassenger({...b,...changes},{role:'ADMIN'}),false);
+assert.equal(canRemovePassenger(b,{role:'ADMIN',enabled:false}),false);
+assert.deepEqual(removalPayload(b,0,'  Not travelling  '),{passengerIndex:0,version:4,reason:'Not travelling'});
+for(const i of [-1,3,1.5])assert.equal(removalPayload(b,i,'reason'),null);
+assert.equal(removalPayload(b,1,' '),null);assert.equal(removalPayload(b,1,'x'.repeat(501)),null);
+console.log('PASS: role/status/roster/version guards, first passenger, reason and exact index.');

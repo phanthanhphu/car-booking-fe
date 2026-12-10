@@ -46,7 +46,7 @@ const theme = createTheme({
     MuiSnackbarContent: { styleOverrides: { root: { borderRadius: 5 } } },
     MuiDialog: { styleOverrides: { paper: { borderRadius: 6, boxShadow: '0 28px 85px rgba(18,43,78,.20)' } } },
     MuiTextField: { defaultProps: { variant: 'outlined' } },
-    MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 5, backgroundColor: '#fff' } } },
+    MuiOutlinedInput: { styleOverrides: { root: { borderRadius: '2px', backgroundColor: '#fff' }, notchedOutline: { borderRadius: 'inherit' } } },
     MuiTableCell: {
       styleOverrides: {
         head: { backgroundColor: '#F7F9FC', color: '#40566E', fontWeight: 600, fontSize: '0.78rem', borderColor: '#E7EDF4' },

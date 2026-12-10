@@ -16,7 +16,7 @@ const defaults = {
   drivers: { fullName: '', employeeCode: '', phone: '', email: '', licenseNumber: '', active: true }
 };
 const fields = {
-  vehicles: [['plateNumber', 'License plate'], ['name', 'Vehicle name / model'], ['type', 'Vehicle type'], ['seats', 'Passenger seats']],
+  vehicles: [['plateNumber', 'License plate'], ['name', 'Car name / model'], ['type', 'Car type'], ['seats', 'Passenger seats']],
   drivers: [['fullName', 'Full name'], ['employeeCode', 'Employee code'], ['phone', 'Phone number'], ['licenseNumber', 'License number']]
 };
 // Use the same soft status chip in the vehicle and driver grid/table views.
@@ -60,7 +60,7 @@ export default function CarResourcesPage({ kind = 'vehicles' }) {
       const payload = { ...form, ...(isVehicle ? { seats: Number(form.seats) } : {}), ...(photoDraft===undefined?{}:{photoBase64:photoDraft}) };
       if (editing?.id) await carApi.put(`/car-resources/${kind}/${editing.id}`, payload);
       else await carApi.post(`/car-resources/${kind}`, payload);
-      setEditing(null); setSuccess(`${isVehicle ? 'Vehicle' : 'Driver'} saved successfully.`); await load();
+      setEditing(null); setSuccess(`${isVehicle ? 'Car' : 'Driver'} saved successfully.`); await load();
     } catch (e) { setPhotoError(e.message); }
     finally { setSaving(false); }
   }
@@ -82,10 +82,10 @@ export default function CarResourcesPage({ kind = 'vehicles' }) {
   const cards=rows.filter(r=>(stateFilter==='ALL'||r.resourceStatus===stateFilter)&&fields[kind].some(([key])=>String(r[key]??'').toLowerCase().includes(query.trim().toLowerCase())));
   const cardPage=paginate(cards,page,size);
   return <Box className="desktop-workspace">
-    <CarTitle title={isVehicle ? uiText("Vehicle Management") : uiText("Driver Management")} subtitle={isVehicle ? uiText("Manage your fleet, passenger capacity and vehicle status.") : uiText("Maintain driver profiles and availability for assignments.")} action={<Stack direction="row" spacing={.8}><ReloadButton onClick={load} loading={loading||refreshing}/><Button variant="contained" size="small" startIcon={<AddRounded/>} onClick={() => open(null)}>{isVehicle ? uiText("Add Vehicle") : uiText("Add Driver")}</Button></Stack>}/>
+    <CarTitle title={isVehicle ? uiText("Car Management") : uiText("Driver Management")} subtitle={isVehicle ? uiText("Manage your fleet, passenger capacity and car status.") : uiText("Maintain driver profiles and availability for assignments.")} action={<Stack direction="row" spacing={.8}><ReloadButton onClick={load} loading={loading||refreshing}/><Button variant="contained" size="small" startIcon={<AddRounded/>} onClick={() => open(null)}>{isVehicle ? uiText("Add Car") : uiText("Add Driver")}</Button></Stack>}/>
     <Message error={error} success={success}/>
 
-    <AdminMetrics items={[{label:isVehicle?"Total vehicles":"Total drivers",value:(!loaded)?"—":rows.length,icon:isVehicle?DirectionsCarOutlined:PeopleAltOutlined},{label:"Active records",value:(!loaded)?"—":rows.filter(r=>r.active).length,icon:CheckCircleOutlineOutlined,tone:"#13886E"},{label:"Inactive records",value:(!loaded)?"—":rows.filter(r=>!r.active).length,icon:DoNotDisturbOnOutlined,tone:"#7057B5"}]}/>
+    <AdminMetrics items={[{label:isVehicle?"Total cars":"Total drivers",value:(!loaded)?"—":rows.length,icon:isVehicle?DirectionsCarOutlined:PeopleAltOutlined},{label:"Active records",value:(!loaded)?"—":rows.filter(r=>r.active).length,icon:CheckCircleOutlineOutlined,tone:"#13886E"},{label:"Inactive records",value:(!loaded)?"—":rows.filter(r=>!r.active).length,icon:DoNotDisturbOnOutlined,tone:"#7057B5"}]}/>
     <CarPanel content={false} sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column',borderRadius:'6px'}}>
 
       <Stack direction="row" gap={1} sx={{p:1}}><Button size="small" variant={grid?'contained':'outlined'} startIcon={<GridViewRounded/>} onClick={()=>setGrid(true)}>{uiText("Grid view")}</Button><Button size="small" variant={!grid?'contained':'outlined'} startIcon={<ViewListRounded/>} onClick={()=>setGrid(false)}>{uiText("Table view")}</Button>{grid&&<><TextField placeholder={uiText("Search directory")} value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}} sx={{flex:1}}/><TextField select value={stateFilter} onChange={e=>{setStateFilter(e.target.value);setPage(0);}}><MenuItem value="ALL">{uiText("All records")}</MenuItem>{resourceStatuses.map(s=><MenuItem key={s} value={s}>{uiText(s)}</MenuItem>)}</TextField></>}</Stack>
@@ -93,10 +93,10 @@ export default function CarResourcesPage({ kind = 'vehicles' }) {
       {grid&&<TablePagination labelRowsPerPage={uiText("Rows per page")} labelDisplayedRows={paginationText} getItemAriaLabel={paginationAria} component="div" count={cardPage.count} page={cardPage.page} rowsPerPage={size} rowsPerPageOptions={PAGE_SIZES} onPageChange={(_,v)=>setPage(v)} onRowsPerPageChange={e=>{setSize(Number(e.target.value));setPage(0);}} showFirstButton showLastButton disabled={loading}/>}
     </CarPanel>
     <Dialog open={Boolean(editing)} onClose={() => {if(!saving){resetPhoto();setEditing(null);}}} fullWidth maxWidth="sm">
-      <DialogTitle sx={{ fontWeight: 650 }}>{editing?.id ? uiText("Edit") : uiText("Add")} {isVehicle ? 'vehicle' : 'driver'}</DialogTitle>
+      <DialogTitle sx={{ fontWeight: 650 }}>{uiText(editing?.id ? (isVehicle ? "Edit car" : "Edit driver") : (isVehicle ? "Add car" : "Add driver"))}</DialogTitle>
       <DialogContent dividers><Box className="compact-form-grid" sx={{py:.5}}>
         {fields[kind].map(([key, label]) => <TextField key={key} size="small" fullWidth required={isVehicle ? ['plateNumber', 'name', 'seats'].includes(key) : key === 'fullName'} label={uiText(label)} type={key === 'seats' ? 'number' : key === 'email' ? 'email' : 'text'} inputProps={key === 'seats' ? { min: 1, step: 1 } : undefined} value={form[key] ?? ''} onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}/>)}
-        {<Box sx={{gridColumn:'1 / -1',display:'flex',gap:1.5,alignItems:'center',border:'1px solid',borderColor:'divider',borderRadius:'4px',p:1}}>{isVehicle?<VehiclePhoto vehicle={{...editing,...form}} draft={photoDraft} width={132} height={78}/>:<DriverPhoto driver={{...editing,...form}} draft={photoDraft} size={78}/>}<Box sx={{flex:1,minWidth:0}}><Typography variant="body2" fontWeight={650}>{uiText(isVehicle?"Vehicle photo":"Driver photo")}</Typography><Stack direction="row" gap={1} alignItems="center" sx={{mt:.5}}><Button component="label" variant="outlined" size="small" disabled={loading||photoBusy||saving}>{photoBusy?uiText("Processing…"):uiText("Upload / replace")}<input type="file" hidden disabled={saving||photoBusy} accept="image/jpeg,image/png,image/webp" onChange={choosePhoto}/></Button><Button size="small" disabled={loading||photoBusy||saving} onClick={()=>{setPhotoDraft('');setPhotoError('');}}>{uiText(isVehicle?"Use default":"Remove photo")}</Button></Stack><Typography variant="caption" color="text.secondary">{uiText("JPG, PNG, WebP · Max 5 MB")}</Typography></Box></Box>}
+        {<Box sx={{gridColumn:'1 / -1',display:'flex',gap:1.5,alignItems:'center',border:'1px solid',borderColor:'divider',borderRadius:'4px',p:1}}>{isVehicle?<VehiclePhoto vehicle={{...editing,...form}} draft={photoDraft} width={132} height={78}/>:<DriverPhoto driver={{...editing,...form}} draft={photoDraft} size={78}/>}<Box sx={{flex:1,minWidth:0}}><Typography variant="body2" fontWeight={650}>{uiText(isVehicle?"Car photo":"Driver photo")}</Typography><Stack direction="row" gap={1} alignItems="center" sx={{mt:.5}}><Button component="label" variant="outlined" size="small" disabled={loading||photoBusy||saving}>{photoBusy?uiText("Processing…"):uiText("Upload / replace")}<input type="file" hidden disabled={saving||photoBusy} accept="image/jpeg,image/png,image/webp" onChange={choosePhoto}/></Button><Button size="small" disabled={loading||photoBusy||saving} onClick={()=>{setPhotoDraft('');setPhotoError('');}}>{uiText(isVehicle?"Use default":"Remove photo")}</Button></Stack><Typography variant="caption" color="text.secondary">{uiText("JPG, PNG, WebP · Max 5 MB")}</Typography></Box></Box>}
         {photoError&&<Alert severity="error" sx={{gridColumn:'1 / -1'}}>{uiText(photoError)}</Alert>}
         <FormControlLabel sx={{gridColumn:'1 / -1'}} label={uiText("Active for assignment")} control={<Switch checked={form.active !== false} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))}/>}/>
       </Box></DialogContent>

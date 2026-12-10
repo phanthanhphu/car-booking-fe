@@ -1,4 +1,4 @@
-import { useLanguage } from '../i18n/language';
+import { t as uiText, useLanguage } from '../i18n/language';
 import { memo, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { authStorage } from '../routes/globalApi';
@@ -55,7 +55,7 @@ function VehiclePhoto({ vehicle, booking, draft, width=84, height=48 }) {
   const imageKey=defaultVehicleImageKey(name,vehicle?.type||booking?.assignedVehicleType,vehicle?.seats||booking?.assignedVehicleSeats);
   const sample=images[imageKey]||null;
   const src=custom&&broken!==custom?custom:sample&&broken!==sample?sample:null;
-  const label=src&&src===custom?'Vehicle photo':src?`${modelLabels[imageKey]||'Vehicle type'} — ${imageKey==='innova'?'reference photo':'illustrative placeholder'}, actual vehicle may differ`:'Vehicle illustration';
+  const label=src&&src===custom?uiText('Car photo'):src?`${modelLabels[imageKey]||uiText('Car type')} — ${uiText(imageKey==='innova'?'reference photo':'illustrative placeholder')}, ${uiText('actual car may differ')}`:uiText('Car illustration');
   const Icon=Number(vehicle?.seats)>8||/transit|bus|van/i.test(name)?AirportShuttleOutlined:DirectionsCarOutlined;
   return <Tooltip title={label}><Box sx={{width,height,flexShrink:0,display:'grid',placeItems:'center',borderRadius:'4px',bgcolor:'#f4f7fa',overflow:'hidden'}}>{src?<Box component="img" src={src} alt={label} onError={()=>setBroken(src)} sx={{display:'block',width:'100%',height:'100%',objectFit:'contain'}}/>:<Icon sx={{fontSize:Math.min(height*.65,36),color:'#426E8A'}} aria-label={label}/>}</Box></Tooltip>;
 }

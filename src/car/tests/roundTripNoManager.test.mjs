@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=(file)=>readFileSync(new URL(file,import.meta.url),'utf8');
+const form=read('../NewCarRequestPage.jsx');
+assert.match(form,/JSON\.stringify\(\[user\?\.id,user\?\.email,reload,form\.roundTrip\]\)/);
+assert.match(form,/request-policy\?roundTrip=\$\{Boolean\(form\.roundTrip\)\}/);
+assert.match(form,/const policyReady=approvedEdit\|\|\(policy!==null&&policy\.identity===identity\)/);
+assert.match(form,/managerEmail:approvedEdit\?\(editing\.managerEmail\|\|null\):exempt\?null:form\.managerEmail\.trim\(\)/);
+assert.match(form,/exempt\?<Alert severity="success"/);
+assert.match(form,/exempt\?"Submit Request":"Submit for Approval"/);
+assert.match(form,/<ToggleButton value="one" disabled=\{roundTripTypeLocked\}>/);
+assert.match(form,/onSubmitted\(saved\)/);
+const calendar=read('../CarCalendarPage.jsx');
+assert.match(calendar,/saved\?\.status==='APPROVED'\?'Your car request was submitted and is awaiting vehicle assignment\.'/);
+assert.match(calendar,/saved\?\.status==='PENDING_APPROVAL'\?'Your request was submitted to your Manager for approval\.'/);
+const vi=JSON.parse(read('../../i18n/vi.json'));
+for(const key of ['Manager approval not required','Your car request was submitted and is awaiting vehicle assignment.','Create a new one-way request to follow the manager approval process.'])assert.ok(vi[key]);
+console.log('PASS: trip-type policy request, stale policy guard, optional manager, submit label, approved type lock and status-specific confirmation (source wiring, not browser).');

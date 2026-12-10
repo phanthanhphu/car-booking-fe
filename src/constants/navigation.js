@@ -17,7 +17,7 @@ export const NAV_ITEMS = Object.freeze([
  {title:'Schedule Management',path:'/car-schedules',icon:EventRepeatOutlined,section:'Booking',roles:CAR_MANAGEMENT_ROLES},
  {title:'Manager Approvals',path:'/manager-approvals',icon:FactCheckOutlined,section:'Management',roles:CAR_APPROVAL_ROLES},
  {title:'Car Assignments',path:'/car-assignments',icon:AssignmentIndOutlined,section:'Management',roles:CAR_MANAGEMENT_ROLES},
- {title:'Vehicle Management',path:'/vehicles',icon:DirectionsCarOutlined,section:'Management',roles:CAR_MANAGEMENT_ROLES},
+ {title:'Car Management',path:'/vehicles',icon:DirectionsCarOutlined,section:'Management',roles:CAR_MANAGEMENT_ROLES},
  {title:'Location Management',path:'/car-locations',icon:LocationOnOutlined,section:'Management',roles:CAR_MANAGEMENT_ROLES},
  {title:'Driver Management',path:'/drivers',icon:BadgeOutlined,section:'Management',roles:CAR_MANAGEMENT_ROLES},
  {title:'Reports',path:'/car-reports',icon:AssessmentOutlined,section:'Management',roles:CAR_MANAGEMENT_ROLES},

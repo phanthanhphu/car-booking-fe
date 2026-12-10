@@ -1,5 +1,5 @@
 import { t as uiText, useLanguage } from '../i18n/language';
-import { formatDate, formatDateTime, formatTime, formatDateTimeInText } from '../utils/date.js';
+import { formatDate, formatDateTime, formatTime, formatDateTimeInText, toLocalInput as companyLocalInput } from '../utils/date.js';
 import { Alert, Box, Button, Chip, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { useStableLoad } from './useStableLoad';
 import { request } from '../routes/globalApi';
@@ -19,10 +19,7 @@ export const carApi = {
 export const dateText = (value) => formatDateTime(value).replace(/^-$/, '—');
 export const dateShort = (value) => formatDate(value).replace(/^-$/, '—');
 export const timeShort = (value) => formatTime(value).replace(/^-$/, '—');
-export const toLocalInput = (date) => {
-  const d = new Date(date);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
+export const toLocalInput = companyLocalInput;
 export const statusLabels = Object.freeze({
   PENDING_APPROVAL: 'Waiting for Manager', APPROVED: 'Awaiting assignment',
   AWAITING_USER_CONFIRMATION:'Awaiting user confirmation', PROPOSAL_EXPIRED:'Proposal expired', REJECTED: 'Rejected', PENDING_ASSIGNMENT: 'Pending assignment', ASSIGNED: 'Car assigned',

@@ -1,11 +1,10 @@
-import PassengerList from "./PassengerList";
-import {RequestSummary} from './CompactDetails';
+import ApprovalRequestSummary from './ApprovalRequestSummary';
 import {Chip} from '@mui/material';
 import { useRef, useState } from 'react';
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
 import { CheckCircleOutlineRounded, HighlightOffRounded } from '@mui/icons-material';
 import { t as uiText, useLanguage } from '../i18n/language';
-import { carApi, dateText, Message } from './CarShared';
+import { carApi, Message } from './CarShared';
 import { canReviewBooking, isAdminOverride } from './approvalPermissions';
 
 export function ApprovalActions({booking, user, onDecision, disabled=false}) {
@@ -40,16 +39,13 @@ export default function ApprovalDialog({decision,user,onClose,onCompleted,submit
     // Decision has been persisted. Do not retry it if a subsequent refresh fails.
     onCompleted(rejecting?'Request rejected. Requester has been notified.':'Request approved. Admin Team has been notified.');
   }
-  return <Dialog open onClose={()=>!lock.current&&onClose()} fullWidth maxWidth="sm">
+  return <Dialog open onClose={()=>!lock.current&&onClose()} fullWidth maxWidth="md">
     <DialogTitle sx={{fontWeight:650}}>{uiText(rejecting?'Reject car request':'Approve car request')}</DialogTitle>
     <DialogContent dividers>
       <Message error={error}/>
-      <Box sx={{mb:1.5}}><RequestSummary booking={booking}><Typography variant="caption" color="text.secondary" display="block" sx={{overflowWrap:'anywhere'}}>{booking.managerEmail}</Typography><Typography variant="caption" color="text.secondary">{dateText(booking.pickupAt)} {uiText('to')} {dateText(booking.returnAt)}</Typography></RequestSummary></Box>
-      <Typography variant="body2" sx={{mt:1,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{uiText("Purpose")}: {booking.purpose}</Typography>
-      <Typography variant="body2">{uiText("Trip type")}: {uiText(booking.roundTrip?"Round trip":"One way")}</Typography>
-      <PassengerList bookings={[booking]}/>
-      {isAdminOverride(booking,user)&&<Chip color="warning" size="small" label={uiText('On behalf of manager')} sx={{mb:1}}/>}
-      {rejecting?<TextField required fullWidth autoFocus multiline minRows={2} maxRows={4} disabled={busy} inputProps={{maxLength:500}} label={uiText('Reason for rejection')} value={reason} onChange={e=>setReason(e.target.value)}/>:null}
+      <ApprovalRequestSummary booking={booking}/>
+      {isAdminOverride(booking,user)&&<Chip color="warning" size="small" label={uiText('On behalf of manager')} sx={{my:1}}/>}
+      {rejecting?<TextField required fullWidth autoFocus multiline minRows={2} maxRows={4} sx={{mt:1.5}} disabled={busy} inputProps={{maxLength:500}} label={uiText('Reason for rejection')} value={reason} onChange={e=>setReason(e.target.value)}/>:null}
     </DialogContent>
     <DialogActions sx={{p:1.5}}>
       <Button disabled={busy} onClick={onClose}>{uiText('Cancel')}</Button>

@@ -1,9 +1,7 @@
 // Run with node frontend/src/car/tests/sharedTripPolicy.test.mjs (no dependencies).
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-const source=readFileSync(new URL('../carTripUtils.js',import.meta.url),'utf8');
-const u=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
-const now=+new Date('2026-12-01T08:00:00');
+import * as u from '../carTripUtils.js';
+const now=+new Date('2026-12-01T08:00:00+07:00');
 const common={pickupLocation:'Office',destination:'HCM',pickupAt:'2026-12-07T07:30:00',returnAt:'2026-12-07T11:00:00',passengers:1};
 const a={...common,id:'a',recurringScheduleId:'s',allowSharedTrip:true,status:'ASSIGNED',vehicleId:'v',driverId:'d'};
 const b={...common,id:'b',status:'APPROVED',passengers:2,pickupAt:'2026-12-07T08:00:00'};
@@ -47,7 +45,7 @@ assert.notEqual(key,u.recurringJoinConfirmationKey([b],{...target,window:{...tar
 assert.notEqual(key,u.recurringJoinConfirmationKey([b],{...target,anchor:{...target.anchor,driverId:'other'}}));
 assert.equal(u.recurringJoinConfirmationKey([b],{...target,members:[{...a,recurringScheduleId:null}]}),'');
 assert.equal(u.recurringJoinConfirmationKey([b,c],target),u.recurringJoinConfirmationKey([c,b],target));
-assert.equal(u.joinWindow([b],target,a.pickupAt,a.returnAt,+new Date(a.returnAt)),null);
+assert.equal(u.joinWindow([b],target,a.pickupAt,a.returnAt,Date.parse(a.returnAt+'+07:00')),null);
 console.log('Frontend shared-trip policy assertions passed');
 
 // All assigned targets use the same explicit confirmation, including ordinary trips.

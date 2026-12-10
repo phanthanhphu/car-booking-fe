@@ -1,8 +1,8 @@
 // Backend LocalDateTime values are Vietnam wall-clock times (UTC+07:00).
-const offsetMs=7*60*60*1000;
+import { companyInstant, toLocalInput } from '../utils/date.js';
 const wallTime=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
-const instant=value=>typeof value==='string'&&wallTime.test(value)?Date.parse(value+'+07:00'):Date.parse(value);
-const localInput=ms=>new Date(ms+offsetMs).toISOString().slice(0,19);
+const instant=companyInstant;
+const localInput=ms=>toLocalInput(ms,true);
 export const completionBounds=(members,now=Date.now())=>{
   const starts=members.filter(m=>m.startedAt).map(m=>instant(m.startedAt)).filter(Number.isFinite);
   return {min:starts.length?localInput(Math.ceil(Math.max(...starts)/1000)*1000):undefined,max:localInput(Math.floor(now/1000)*1000)};

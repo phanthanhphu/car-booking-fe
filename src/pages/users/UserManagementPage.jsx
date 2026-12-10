@@ -1,4 +1,4 @@
-import { t as uiText, roleLabel, useLanguage } from '../../i18n/language';
+import { t as uiText, roleLabel, useLanguage, tr } from '../../i18n/language';
 import { USER_ROLES } from './userConfig.js';
 import { PASSWORD_RESET_TEXT } from '../../constants/users.js';
 import { useMemo, useState } from 'react';
@@ -20,6 +20,9 @@ import { useAuth } from '../../context/AuthContext';
 import AddUserDialog from './AddUserDialog';
 import EditUserDialog from './EditUserDialog';
 import ResetPasswordDialog from './ResetPasswordDialog';
+import EmployeeDirectoryTab from './EmployeeDirectoryTab';
+import RequestApproversTab from './RequestApproversTab';
+import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 
 export default function UserManagementPage() {
   useLanguage();
@@ -79,10 +82,12 @@ export default function UserManagementPage() {
         <Tabs value={sourceTab} onChange={(_, value) => setSourceTab(value)} sx={{ minHeight: 44 }}>
           <Tab value="SYSTEM" icon={<BadgeOutlined sx={{ fontSize: 18 }} />} iconPosition="start" label={`${uiText("System Accounts")} (${systemUsers.length})`} sx={{ minHeight: 44, textTransform: 'none', fontWeight: 650 }} />
           <Tab value="DOMAIN" icon={<DomainVerificationOutlined sx={{ fontSize: 18 }} />} iconPosition="start" label={`${uiText("Domain Accounts")} (${domainUsers.length})`} sx={{ minHeight: 44, textTransform: 'none', fontWeight: 650 }} />
+          <Tab value="EMPLOYEES" icon={<BadgeOutlined sx={{fontSize:18}}/>} iconPosition="start" label={tr("Employee directory","Danh mục nhân viên")} sx={{minHeight:44,textTransform:"none",fontWeight:650}} />
+          <Tab value="APPROVERS" icon={<FactCheckOutlined sx={{fontSize:18}}/>} iconPosition="start" label={tr("Request approvers","Người phê duyệt yêu cầu")} sx={{minHeight:44,textTransform:"none",fontWeight:650}}/>
         </Tabs>
       </Box>
 
-      <DataTable
+      {sourceTab === "EMPLOYEES" ? <EmployeeDirectoryTab/> : sourceTab === "APPROVERS" ? <RequestApproversTab/> : <DataTable key={sourceTab}
         rows={visibleUsers}
         searchFields={[
           { key: 'username', label: sourceTab === 'DOMAIN' ? 'Domain ID' : 'User ID' },
@@ -95,7 +100,7 @@ export default function UserManagementPage() {
           { key: 'department', label: 'Department', options: [...new Set(visibleUsers.map((r) => r.department).filter(Boolean))] }
         ]}
         columns={columns}
-      />
+      />}
     </MainCard>
 
     <AddUserDialog open={addOpen} onClose={() => setAddOpen(false)} onSave={addUser} />

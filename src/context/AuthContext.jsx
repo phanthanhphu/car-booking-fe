@@ -1,3 +1,4 @@
+import { DATA_EVENT, relevant } from '../car/realtime.js';
 import { AUTH_STORAGE_KEYS } from '../constants/ui.js';
 import { ROLES } from '../constants/access.js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
@@ -17,6 +18,7 @@ const toUiUser = (user) => user ? ({
   name: user.fullName,
   department: user.department || '',
   role: user.role,
+  requestApprover: user.requestApprover === true,
   active: user.enabled !== false,
   enabled: user.enabled !== false,
   initials: String(user.fullName || user.domainAccount || user.username || 'US').trim().split(/\s+/).slice(-2).map((part) => part[0]?.toUpperCase()).join('') || 'US'
@@ -35,18 +37,20 @@ export function AuthProvider({ children }) {
   }, []);
 
   const refreshMe = useCallback(async () => {
-    if (!authStorage.getToken()) {
+    const token=authStorage.getToken();
+    if (!token) {
       setUser(null);
       setLoading(false);
       return null;
     }
     try {
       const current = await globalApi.auth.me();
+      if(authStorage.getToken()!==token)return null;
       const mapped = toUiUser(current);
-      setUser(mapped);
+      setUser(old=>JSON.stringify(old)===JSON.stringify(mapped)?old:mapped);
       return mapped;
-    } catch {
-      logout();
+    } catch (error) {
+      if(authStorage.getToken()===token&&[401,403].includes(error?.status))logout();
       return null;
     } finally {
       setLoading(false);
@@ -56,9 +60,12 @@ export function AuthProvider({ children }) {
   useEffect(() => { refreshMe(); }, [refreshMe]);
   useEffect(() => {
     const unauthorized = () => logout();
+    const onToken=e=>{if(e.key===AUTH_STORAGE_KEYS.token){setUser(null);if(authStorage.getToken()){setLoading(true);void refreshMe();}else logout();}};
+    const onData=e=>{if(relevant(e,['USER_CHANGED'])&&authStorage.getToken())void refreshMe();};
     window.addEventListener('car-booking:unauthorized', unauthorized);
-    return () => window.removeEventListener('car-booking:unauthorized', unauthorized);
-  }, [logout]);
+    window.addEventListener('storage',onToken);window.addEventListener(DATA_EVENT,onData);
+    return () => {window.removeEventListener('car-booking:unauthorized', unauthorized);window.removeEventListener('storage',onToken);window.removeEventListener(DATA_EVENT,onData);};
+  }, [logout,refreshMe]);
 
   const login = useCallback(async (identifier, password, loginType = 'DOMAIN') => {
     try {

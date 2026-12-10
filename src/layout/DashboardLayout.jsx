@@ -1,4 +1,4 @@
-import { canManageCars } from '../auth/roles.js';
+import { canManageCars, canReviewCars } from '../auth/roles.js';
 import { t as uiText, tr, roleLabel, useLanguage } from '../i18n/language';
 import './DesktopWorkspace.css';
 import LanguageSwitch from '../i18n/LanguageSwitch';
@@ -26,7 +26,7 @@ import ExpandMore from '@mui/icons-material/ExpandMore';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
-import { useCarLoad } from '../car/CarShared';
+
 
 
 function notificationTime(value) {
@@ -50,13 +50,11 @@ export default function DashboardLayout() {
   const [notificationAnchorEl, setNotificationAnchorEl] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const isAdmin = canManageCars(user); // visual treatment only; system menu remains ADMIN-only
+  const canManageFleet = canManageCars(user); // menu grouping only; sidebar appearance is shared across all roles
   const drawerOpen = downLG ? mobileOpen : open;
   const meta = pageMeta[location.pathname] || ['Workspace', 'Car Booking System'];
   const bookingItems = useMemo(() => items.filter((x) => x.section === 'Booking' && (!x.roles || x.roles.includes(user?.role))), [user?.role]);
-  const {rows: designatedRequests} = useCarLoad('/car-bookings/manager', {enabled: user?.role === ROLES.USER});
-  const hasDesignatedRequests = designatedRequests.length > 0;
-  const managementItems = useMemo(() => items.filter((x) => x.section === 'Management' && (x.roles?.includes(user?.role) || (x.path === '/manager-approvals' && user?.role === ROLES.USER && hasDesignatedRequests))), [user?.role,hasDesignatedRequests]);
+  const managementItems = useMemo(() => items.filter(x => x.section === 'Management' && (x.path === '/manager-approvals' ? canReviewCars(user) : x.roles?.includes(user?.role))), [user]);
   const adminItems = useMemo(() => items.filter((x) => x.section === 'Admin' && x.roles?.includes(user?.role)), [user?.role]);
 
   const navItem = (item) => {
@@ -78,18 +76,18 @@ export default function DashboardLayout() {
             my: 0.12,
             borderRadius: '4px',
             justifyContent: drawerOpen ? 'flex-start' : 'center',
-            color: isAdmin ? (selected?'#FFFFFF':'#E0EAF0') : selected ? '#1E3A52' : '#5C6B7A',
+            color: selected ? '#FFFFFF' : '#E0EAF0',
             border: '1px solid transparent',
-            '&:hover': { bgcolor: isAdmin?'#2B4C64':'#F4F7FA' },
+            '&:hover': { bgcolor: '#2B4C64' },
             '&.Mui-selected': {
-              bgcolor: isAdmin ? '#35617D' : drawerOpen ? '#E7EFF4' : 'transparent',
-              borderColor: isAdmin?'transparent':drawerOpen ? '#D4E2EB' : 'transparent',
-              ...(isAdmin && drawerOpen ? { boxShadow:'inset 3px 0 #A9C8B2' } : {}),
-              '&:hover': { bgcolor: isAdmin?'#406B85':'#E7EFF4' }
+              bgcolor: '#35617D',
+              borderColor: 'transparent',
+              ...(drawerOpen ? { boxShadow:'inset 3px 0 #A9C8B2' } : {}),
+              '&:hover': { bgcolor: '#406B85' }
             }
           }}
         >
-          <ListItemIcon sx={{ minWidth: drawerOpen ? 31 : 0, color: isAdmin?(selected?'#FFFFFF':'#C3D6E2'):selected ? '#2E5B7A' : '#5C6B7A', justifyContent: 'center' }}>
+          <ListItemIcon sx={{ minWidth: drawerOpen ? 31 : 0, color: selected ? '#FFFFFF' : '#C3D6E2', justifyContent: 'center' }}>
             <Icon sx={{ fontSize: drawerOpen ? 19 : 21 }} />
           </ListItemIcon>
           {drawerOpen ? <ListItemText primary={uiText(item.title)} primaryTypographyProps={{ noWrap: false, sx:{lineHeight:1.25,overflowWrap:"anywhere"}, fontSize: '0.82rem', fontWeight: selected ? 650 : 500 }} /> : null}
@@ -108,39 +106,39 @@ export default function DashboardLayout() {
   };
 
   const drawer = (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', bgcolor: isAdmin?'#1E3A52':'#FFFFFF', backgroundImage: isAdmin?'none':'linear-gradient(180deg,#FFFFFF 0%,#F8FAFC 100%)' }}>
-      <Box sx={{ minHeight: 64, borderBottom: isAdmin?'1px solid #3A566A':'1px solid #D9E1E8', display: 'flex', alignItems: 'center', px: drawerOpen ? 1.5 : 0, justifyContent: drawerOpen ? 'flex-start' : 'center' }}>
+    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', bgcolor: '#1E3A52', backgroundImage: 'none' }}>
+      <Box sx={{ minHeight: 64, borderBottom: '1px solid #3A566A', display: 'flex', alignItems: 'center', px: drawerOpen ? 1.5 : 0, justifyContent: drawerOpen ? 'flex-start' : 'center' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.9, minWidth: 0 }}>
-          <Box sx={{width:34,height:34,display:'grid',placeItems:'center',border:'1px solid',borderColor:isAdmin?'#7296AD':'#D9E1E8',borderRadius:'4px',color:isAdmin?'#FFFFFF':'#2E5B7A',flexShrink:0}}><DirectionsCarOutlined fontSize="small"/></Box>
+          <Box sx={{width:34,height:34,display:'grid',placeItems:'center',border:'1px solid',borderColor:'#7296AD',borderRadius:'4px',color:'#FFFFFF',flexShrink:0}}><DirectionsCarOutlined fontSize="small"/></Box>
           {drawerOpen ? (
-            <Box sx={{minWidth:0}}><Typography sx={{color:isAdmin?'#FFFFFF':'#1E3A52',fontSize:'1rem',lineHeight:1.2,fontWeight:650}}>{uiText("Car Booking")}</Typography><Typography sx={{color:isAdmin?'#C3D6E2':'#5C6B7A',fontSize:11,letterSpacing:1.3,mt:.3}}>YOUNGONE</Typography></Box>
+            <Box sx={{minWidth:0}}><Typography sx={{color:'#FFFFFF',fontSize:'1rem',lineHeight:1.2,fontWeight:650}}>{uiText("Car Booking")}</Typography><Typography sx={{color:'#C3D6E2',fontSize:11,letterSpacing:1.3,mt:.3}}>YOUNGONE</Typography></Box>
           ) : null}
         </Box>
       </Box>
 
       <Box sx={{ flex: 1, overflowY: 'auto', px: drawerOpen ? 0.75 : 0.45, py: drawerOpen ? 1 : 0.75 }}>
-        {drawerOpen ? <Typography sx={{ px: 1.3, pt: 0.5, pb: 0.45, fontSize: '.7rem', fontWeight: 600, color: isAdmin?'#B9CBD7':'#5C6B7A', textTransform: 'uppercase', letterSpacing: 0.65 }}>{uiText("Workspace")}</Typography> : null}
+        {drawerOpen ? <Typography sx={{ px: 1.3, pt: 0.5, pb: 0.45, fontSize: '.7rem', fontWeight: 600, color: '#B9CBD7', textTransform: 'uppercase', letterSpacing: 0.65 }}>{uiText("Workspace")}</Typography> : null}
         <List disablePadding>{bookingItems.map(navItem)}</List>
 
         {managementItems.length ? <>
-          <Divider sx={{ my: 0.4, borderColor: isAdmin?'#3A566A':'#EDF2F7' }} />
+          <Divider sx={{ my: 0.4, borderColor: '#3A566A' }} />
           {drawerOpen ? (
-            <ListItemButton onClick={() => setManagementOpen((v) => !v)} sx={{ minHeight: 36, mx: 0.55, px: 1.2, borderRadius: '4px', color: isAdmin?'#E0EAF0':'#5C6B7A', '&:hover': { bgcolor: isAdmin?'#2B4C64':'#F4F7FA' } }}>
-              <ListItemIcon sx={{ minWidth: 31, color: isAdmin?'#C3D6E2':'#5C6B7A' }}><SettingsSuggestOutlined sx={{ fontSize: 19 }} /></ListItemIcon>
+            <ListItemButton onClick={() => setManagementOpen((v) => !v)} sx={{ minHeight: 36, mx: 0.55, px: 1.2, borderRadius: '4px', color: '#E0EAF0', '&:hover': { bgcolor: '#2B4C64' } }}>
+              <ListItemIcon sx={{ minWidth: 31, color: '#C3D6E2' }}><SettingsSuggestOutlined sx={{ fontSize: 19 }} /></ListItemIcon>
               <ListItemText primary={uiText("Operations")} primaryTypographyProps={{ fontSize: '0.8rem', fontWeight: 700 }} />
               {managementOpen ? <ExpandLess sx={{ fontSize: 18 }} /> : <ExpandMore sx={{ fontSize: 18 }} />}
             </ListItemButton>
           ) : null}
           <Collapse in={!drawerOpen || managementOpen} timeout="auto" unmountOnExit={false}>
-            <List disablePadding>{isAdmin ? <>{managementItems.filter(x=>['/manager-approvals','/car-assignments'].includes(x.path)).map(navItem)}{drawerOpen&&<Typography sx={{px:1.3,pt:.7,pb:.3,fontSize:11,fontWeight:700,color:'#B9CBD7',letterSpacing:1}}>{uiText("FLEET DIRECTORY")}</Typography>}{managementItems.filter(x=>['/vehicles','/drivers','/car-locations'].includes(x.path)).map(navItem)}{drawerOpen&&<Typography sx={{px:1.3,pt:.7,pb:.3,fontSize:11,fontWeight:700,color:'#B9CBD7',letterSpacing:1}}>{uiText("INSIGHTS")}</Typography>}{managementItems.filter(x=>x.path==='/car-reports').map(navItem)}</>:managementItems.map(navItem)}</List>
+            <List disablePadding>{canManageFleet ? <>{managementItems.filter(x=>['/manager-approvals','/car-assignments'].includes(x.path)).map(navItem)}{drawerOpen&&<Typography sx={{px:1.3,pt:.7,pb:.3,fontSize:11,fontWeight:700,color:'#B9CBD7',letterSpacing:1}}>{uiText("FLEET DIRECTORY")}</Typography>}{managementItems.filter(x=>['/vehicles','/drivers','/car-locations'].includes(x.path)).map(navItem)}{drawerOpen&&<Typography sx={{px:1.3,pt:.7,pb:.3,fontSize:11,fontWeight:700,color:'#B9CBD7',letterSpacing:1}}>{uiText("INSIGHTS")}</Typography>}{managementItems.filter(x=>x.path==='/car-reports').map(navItem)}</>:managementItems.map(navItem)}</List>
           </Collapse>
         </> : null}
 
         {adminItems.length ? <>
-          <Divider sx={{ my: 0.4, borderColor: isAdmin?'#3A566A':'#EDF2F7' }} />
+          <Divider sx={{ my: 0.4, borderColor: '#3A566A' }} />
           {drawerOpen ? (
-            <ListItemButton onClick={() => setAdminOpen((v) => !v)} sx={{ minHeight: 36, mx: 0.55, px: 1.2, borderRadius: '4px', color: isAdmin?'#E0EAF0':'#5C6B7A', '&:hover': { bgcolor: isAdmin?'#2B4C64':'#F4F7FA' } }}>
-              <ListItemIcon sx={{ minWidth: 31, color: isAdmin?'#C3D6E2':'#5C6B7A' }}><AdminPanelSettingsOutlined sx={{ fontSize: 19 }} /></ListItemIcon>
+            <ListItemButton onClick={() => setAdminOpen((v) => !v)} sx={{ minHeight: 36, mx: 0.55, px: 1.2, borderRadius: '4px', color: '#E0EAF0', '&:hover': { bgcolor: '#2B4C64' } }}>
+              <ListItemIcon sx={{ minWidth: 31, color: '#C3D6E2' }}><AdminPanelSettingsOutlined sx={{ fontSize: 19 }} /></ListItemIcon>
               <ListItemText primary={uiText("Administration")} primaryTypographyProps={{ fontSize: '0.8rem', fontWeight: 700 }} />
               {adminOpen ? <ExpandLess sx={{ fontSize: 18 }} /> : <ExpandMore sx={{ fontSize: 18 }} />}
             </ListItemButton>
@@ -171,6 +169,7 @@ export default function DashboardLayout() {
             '& .MuiDrawer-paper': {
               width: open ? 248 : LAYOUT_DIMENSIONS.miniDrawerWidth,
               overflowX: 'hidden',
+              borderRadius: '0px',
               borderRight: '1px solid #D9E1E8',
               transition: 'none',
               boxShadow: '8px 0 24px rgba(24,54,84,.03)'
@@ -183,7 +182,7 @@ export default function DashboardLayout() {
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
           ModalProps={{ keepMounted: true }}
-          sx={{ '& .MuiDrawer-paper': { width: 248, borderRight: '1px solid #D9E1E8', borderTopRightRadius: 18, borderBottomRightRadius: 18 } }}
+          sx={{ '& .MuiDrawer-paper': { width: 248, borderRight: '1px solid #D9E1E8', borderRadius: '0px' } }}
         >{drawer}</Drawer>
       )}
 
@@ -196,6 +195,7 @@ export default function DashboardLayout() {
           width: downLG ? '100%' : `calc(100% - ${open ? 248 : LAYOUT_DIMENSIONS.miniDrawerWidth}px)`,
           bgcolor: '#FFFFFF',
           color: '#2D4358',
+          borderRadius: '0px',
           borderBottom: '1px solid #D9E1E8',
           boxShadow: '0 1px 0 rgba(15,23,42,.03)',
           transition: 'none'

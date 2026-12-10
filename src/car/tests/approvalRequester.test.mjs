@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {approvalRequester,approvalPassengerBooking} from '../approvalRequester.js';
+const b={status:'PENDING_APPROVAL',requesterName:'user2',requesterEmail:'user2@youngonevn.com',department:'CSR',passengers:2,passengerDetails:[{fullName:'user2',department:'CSR'},{fullName:'Guest',department:'QA'}]};
+const profile={matched:true,fullName:'Full Name',department:'IT',designation:'Officer',company:'BSL'};
+const r=approvalRequester(b,profile);
+assert.deepEqual(r,{...profile});
+assert.deepEqual(approvalRequester(b,null),{matched:false,fullName:'user2',department:'CSR',designation:'—',company:'—'});
+assert.equal(approvalRequester(b,{matched:false,fullName:'Wrong'}).fullName,'user2');
+assert.equal(approvalRequester(b,{matched:true,fullName:'  ',department:''}).department,'CSR');
+assert.deepEqual(approvalPassengerBooking(b,r).passengerDetails,[{fullName:'Full Name',department:'IT'},{fullName:'Guest',department:'QA'}]);
+assert.equal(b.passengerDetails[0].fullName,'user2');
+assert.equal(approvalPassengerBooking(b,approvalRequester(b,null)),b);
+const history={...b,status:'APPROVED'};assert.equal(approvalPassengerBooking(history,r),history);
+const legacy={...b,passengerDetails:null};assert.equal(approvalPassengerBooking(legacy,r),legacy);
+const other={...b,passengerDetails:[{fullName:'Someone else',department:'QA'}]};assert.equal(approvalPassengerBooking(other,r),other);
+console.log('PASS: requester profile, fallback, first seat only, history unchanged, legacy and unknown passengers');

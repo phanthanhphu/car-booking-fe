@@ -20,7 +20,7 @@ const content=x=>Array.isArray(x)?x.map(content).join(' '):x&&typeof x==='object
 let calls=[];
 function render(selected,overrides={}){
  const scope={React:{createElement:(type,props,...children)=>({type,props:props||{},children}),Fragment:'Fragment'},candidates:[a,b],selectedCandidate:selected,target:selected?.trip,targetVehicle:selected?.vehicle,drivers:[],members:[{id:'u',passengers:2,requesterName:'User'}],total:2,busy:false,joinReviewKey:'review',joinTimeChanged:selected===b,recurringConfirmed:false,combinedWindow:{},futureReservationJoin:false,joinActive:[],resourceAwaitingEnd:()=>false,conflicts:()=>false,capacityError:(n,s)=>n>s?'capacity':null,joinRequiresTimeReview:(_,t)=>t===b.trip,dateText:x=>x,tr:(en,vi)=>en,uiText:x=>x,patch:(...args)=>calls.push(args),movingTrip:false,closeAction:()=>calls.push(['close']),switchTripMode:x=>calls.push(['mode',x]),resourceLockMessage:'locked',lockedJoin:true,joinDeparture:'',joinReturn:'',...overrides};
- for(const type of ['Box','ButtonBase','Stack','RadioButtonChecked','RadioButtonUnchecked','VehiclePhoto','Typography','Chip','RouteLine','LinearProgress','Divider','TextField','Alert','Capacity','ScheduleRounded','LockOutlined','Button','CheckCircleOutlineRounded'])scope[type]=type;
+ for(const type of ['Box','ButtonBase','Stack','RadioButtonChecked','RadioButtonUnchecked','VehiclePhoto','Typography','Chip','RouteLine','LinearProgress','Divider','TextField','CompanyDateField','Alert','Capacity','ScheduleRounded','LockOutlined','Button','CheckCircleOutlineRounded'])scope[type]=type;
  vm.runInNewContext(js,scope);return scope.result;
 }
 function verify(cards,index,total,seats){
@@ -37,6 +37,6 @@ assert.equal(nodes(render(null),'Capacity').length,0);
 assert.equal(nodes(render(b,{busy:true})[1],'ButtonBase')[0].props.disabled,true);
 assert.ok(nodes(render(b,{combinedWindow:null})[1],'Button').find(n=>content(n)==='Agree to this trip time').props.disabled);
 assert.match(content(render(a,{resourceAwaitingEnd:()=>true})[0]),/locked/);
-assert.match(content(render(b,{conflicts:()=>true})[1]),/Vehicle or driver is busy/);
-assert.equal(nodes(render(a,{joinReviewKey:''})[0],'TextField').length,2);
+assert.match(content(render(b,{conflicts:()=>true})[1]),/Car or driver is busy/);
+assert.equal(nodes(render(a,{joinReviewKey:''})[0],'CompanyDateField').length,2);
 console.log('PASS: selected Ford, switch to Innova, capacity ownership, same/different schedule, accept/undo, no selection, busy, invalid schedule, resource lock, conflict, nested button prevention.');

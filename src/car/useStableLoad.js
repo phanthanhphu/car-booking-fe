@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authStorage } from '../routes/globalApi';
 import { createRefreshQueue, retainEqual } from './stableRefresh';
+import { DATA_EVENT, relevant, resourceEvents } from './realtime.js';
 
 // Initial skeleton only. Keep last successful data through polling and network
 // failures; discard it when the endpoint/filter or authenticated session changes.
@@ -12,6 +13,8 @@ export function useStableLoad(key, loader, { initial = null, pollMs = 30000, ena
   const [requestScope, setRequestScope] = useState(null);
   const controller = useRef(null);
   const [,setClock] = useState(0);
+  const pending = useRef(false);
+  const loaderRef = useRef(loader); loaderRef.current = loader;
   const pauseRef = useRef(pause);
   pauseRef.current = pause;
   const refresh = useCallback(() => controller.current?.refresh(false) || Promise.resolve(), []);
@@ -21,9 +24,10 @@ export function useStableLoad(key, loader, { initial = null, pollMs = 30000, ena
     let live = true;
     const queue = createRefreshQueue(async background => {
       if (!live || authStorage.getToken() !== token) return;
+      if (background && pauseRef.current) { pending.current=true; return; }
       if (!background) setRequestScope(scope);
       try {
-        const data = await loader();
+        const data = await loaderRef.current();
         if (!live || authStorage.getToken() !== token) return;
         setSnapshot(old => old?.scope === scope && retainEqual(old.data, data) === old.data ? old : { scope, data });
         setIssue(old => old?.scope === scope && old.message === '' ? old : { scope, message: '' });
@@ -40,10 +44,11 @@ export function useStableLoad(key, loader, { initial = null, pollMs = 30000, ena
     const timer = pollMs > 0 ? window.setInterval(() => {
       if (!document.hidden && !pauseRef.current) queue.refresh(true);
     }, pollMs) : null;
-    const onEdit = () => { if (!pauseRef.current) void queue.refresh(false); };
-    window.addEventListener('car-booking:request-edited', onEdit);
-    return () => { window.removeEventListener('car-booking:request-edited', onEdit); live = false; queue.dispose(); if (timer !== null) window.clearInterval(timer); if (controller.current === queue) controller.current = null; };
+    const onEdit = event => { if (!relevant(event,resourceEvents(key))) return; if (pauseRef.current) pending.current=true; else void queue.refresh(true,true); };
+    window.addEventListener(DATA_EVENT, onEdit);
+    return () => { window.removeEventListener(DATA_EVENT, onEdit); live = false; queue.dispose(); if (timer !== null) window.clearInterval(timer); if (controller.current === queue) controller.current = null; };
   }, [scope, token, enabled, pollMs, tick]);
+  useEffect(()=>{if(!pause&&pending.current){pending.current=false;void controller.current?.refresh(true,true);}},[pause]);
   const loaded = enabled && snapshot?.scope === scope;
   const error = issue?.scope === scope ? issue.message : '';
   return { data: loaded ? snapshot.data : initial, loaded, loading: enabled && !loaded && !error, refreshing: requestScope === scope, error, setError, refresh };

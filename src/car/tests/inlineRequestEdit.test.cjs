@@ -20,7 +20,7 @@ const vm=require('node:vm');
  assert.equal(button().props.disabled,false);button().props.onClick();assert.equal(calls[1][1],b);
  scope.user={id:'fleet',role:'CAR_MANAGER'};assert.ok(button());
  scope.user={id:'owner',role:'USER'};assert.equal(button(),undefined);
- scope.user={id:'manager',role:'ROOM_MANAGER'};assert.ok(button());
+ scope.user={id:'manager',role:'ROOM_MANAGER',requestApprover:true};assert.ok(button());scope.user={...scope.user,requestApprover:false};assert.equal(button(),undefined);
  scope.user={id:'other',role:'ROOM_MANAGER'};assert.equal(button(),undefined);
  scope.user={id:'fleet',role:'CAR_MANAGER'};assert.equal(scope.editRequestAction({...b,recurringScheduleId:'s'}),null);assert.equal(scope.editRequestAction({...b,parentRequestId:'p'}),null);assert.equal(scope.editRequestAction({...b,status:'IN_PROGRESS'}),null);
  scope.busy=true;assert.equal(button().props.disabled,true);scope.busy=false;scope.editing=b;assert.equal(button().props.disabled,true);

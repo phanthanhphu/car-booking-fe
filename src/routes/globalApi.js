@@ -1,4 +1,5 @@
 import { AUTH_STORAGE_KEYS } from '../constants/ui.js';
+import { mutationType, signalMutation } from '../car/realtime.js';
 import { RUNTIME_NETWORK } from '../config/network.js';
 
 export const API_BASE_URL = RUNTIME_NETWORK.apiBaseUrl;
@@ -17,8 +18,8 @@ export async function request(path, options = {}) {
   const token = authStorage.getToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
-  const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
-  if (response.status === 401) {
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...options, cache: 'no-store', headers });
+  if (response.status === 401 && authStorage.getToken() === token) {
     authStorage.clear();
     window.dispatchEvent(new CustomEvent('car-booking:unauthorized'));
   }
@@ -32,6 +33,7 @@ export async function request(path, options = {}) {
     error.details = payload?.details || [];
     throw error;
   }
+  if (token && authStorage.getToken() === token) signalMutation(mutationType(path, options.method));
   if (response.status === 204) return null;
   const result = await response.text();
   return result ? JSON.parse(result) : null;

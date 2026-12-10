@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-const u=await import('data:text/javascript;base64,'+Buffer.from(readFileSync(new URL('../carTripUtils.js',import.meta.url))).toString('base64'));
-const now=+new Date('2026-12-01T10:00:00'),win={pickupAt:'2026-12-04T07:30:00',returnAt:'2026-12-04T08:30:00'};
+import * as u from '../carTripUtils.js';
+const now=+new Date('2026-12-01T10:00:00+07:00'),win={pickupAt:'2026-12-04T07:30:00',returnAt:'2026-12-04T08:30:00'};
 const running={id:'a',tripId:'a',status:'IN_PROGRESS',vehicleId:'v',driverId:'d',pickupAt:'2026-12-01T08:00:00',returnAt:'2026-12-01T09:00:00'};
 const reserved={...running,status:'ASSIGNED',...win};const current={...reserved,id:'b',tripId:'b'};
 let n=0;
@@ -33,3 +32,9 @@ for(const prior of [running,{...running,status:'ASSIGNED'}]){
 assert.equal(u.resourceBlocksStart([current],next,now),false);n++;
 assert.equal(u.resourceBlocksStart([{...running,status:'ASSIGNED',pickupAt:'2026-12-02T09:00:00'},current],next,now),false);n++;
 console.log(`${n}/${n} resource availability / start scenarios PASS`);
+
+const rec={...current,recurringScheduleId:'s1'};
+const recTrip=u.groupTrips([rec])[0];
+const before={...running,status:'ASSIGNED',pickupAt:'2026-12-03T09:00:00',returnAt:'2026-12-03T10:00:00'};
+assert.equal(u.resourceBlocksStart([rec,before],recTrip,now),true);
+assert.equal(u.resourceBlocksStart([rec,{...before,status:'COMPLETED'}],recTrip,now),false);

@@ -1,3 +1,4 @@
+import { companyInstant, dateKey, toLocalInput as companyLocalInput } from '../utils/date.js';
 export const tripKey = b => b?.tripId || b?.id;
 const normalize = s => typeof s === 'string' && s.trim() ? s.trim().toLowerCase() : null;
 const locationId = s => typeof s === 'string' && s.trim() ? s.trim() : null;
@@ -5,30 +6,30 @@ const sameLocation = (aId,aName,bId,bName) => normalize(aName)!==null && normali
   && (!locationId(aId)||!locationId(bId)||locationId(aId)===locationId(bId));
 export const sameRoute = (a,b) => Boolean(a && b && sameLocation(a.pickupLocationId,a.pickupLocation,b.pickupLocationId,b.pickupLocation) && sameLocation(a.destinationId,a.destination,b.destinationId,b.destination));
 export const sameTripRoute = rows => rows.every((a,i)=>rows.slice(i+1).every(b=>sameRoute(a,b)));
-export const compatible = (a,b) => Boolean(a && b && (a.id===b.id || (sameRoute(a,b) && +new Date(a.pickupAt)===+new Date(b.pickupAt) && +new Date(a.returnAt)===+new Date(b.returnAt))));
+export const compatible = (a,b) => Boolean(a && b && (a.id===b.id || (sameRoute(a,b) && companyInstant(a.pickupAt)===companyInstant(b.pickupAt) && companyInstant(a.returnAt)===companyInstant(b.returnAt))));
 export const passengerCount = rows => rows.reduce((n,b)=>n+Number(b.passengers||0),0);
 export const tripWindow = members => {
   if(!members.length)return null;
-  return {pickupAt:members.reduce((a,b)=>+new Date(b.pickupAt)<+new Date(a)?b.pickupAt:a,members[0].pickupAt),returnAt:members.reduce((a,b)=>+new Date(b.returnAt)>+new Date(a)?b.returnAt:a,members[0].returnAt)};
+  return {pickupAt:members.reduce((a,b)=>companyInstant(b.pickupAt)<companyInstant(a)?b.pickupAt:a,members[0].pickupAt),returnAt:members.reduce((a,b)=>companyInstant(b.returnAt)>companyInstant(a)?b.returnAt:a,members[0].returnAt)};
 };
 // A confirmed departure replaces the requested pickup for every newly assigned member.
 // Keep the latest return for resource reservation; reject if any member returns before departure.
 export const assignmentWindow = (members,departureAt,now=Date.now()) => {
-  const start=departureAt?+new Date(departureAt):NaN;
-  if(!members.length || !Number.isFinite(start) || start<now-60000 || members.some(b=>!b.returnAt || !(+new Date(b.returnAt)>start)))return null;
+  const start=departureAt?companyInstant(departureAt):NaN;
+  if(!members.length || !Number.isFinite(start) || start<now-60000 || members.some(b=>!b.returnAt || !(companyInstant(b.returnAt)>start)))return null;
   return {pickupAt:departureAt,returnAt:tripWindow(members).returnAt};
 };
 // Default confirmed return follows the original overall trip duration, including overnight trips.
 export const suggestedAssignmentReturn = (members,departureAt) => {
-  const requested=tripWindow(members), start=+new Date(departureAt || 'invalid');
-  const duration=members.some(b=>waitingForReturn(b)) ? Math.max(3600000,...members.map(b=>+new Date(b.returnAt)-+new Date(b.pickupAt)).filter(Number.isFinite)) : requested ? +new Date(requested.returnAt)-+new Date(requested.pickupAt) : NaN;
+  const requested=tripWindow(members), start=companyInstant(departureAt || 'invalid');
+  const duration=members.some(b=>waitingForReturn(b)) ? Math.max(3600000,...members.map(b=>companyInstant(b.returnAt)-companyInstant(b.pickupAt)).filter(Number.isFinite)) : requested ? companyInstant(requested.returnAt)-companyInstant(requested.pickupAt) : NaN;
   if(!Number.isFinite(start)||!Number.isFinite(duration)||duration<=0)return '';
   const end=new Date(start+duration);
   if(!Number.isFinite(+end))return '';
-  return new Date(+end-end.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  return companyLocalInput(end);
 };
 export const confirmedScheduleErrors = (departureAt,returnAt,now=Date.now()) => {
-  const start=+new Date(departureAt||'invalid'), end=+new Date(returnAt||'invalid');
+  const start=companyInstant(departureAt||'invalid'), end=companyInstant(returnAt||'invalid');
   return {
     departure:!Number.isFinite(start)?'Enter a valid departure date and time.':start<now-60000?'Pickup cannot be in the past.':'',
     return:!Number.isFinite(end)?'Enter a valid return date and time.':Number.isFinite(start)&&end<=start?'Return time must be later than pickup time.':''
@@ -42,42 +43,44 @@ export const groupTrips = rows => {
   const groups=new Map(); for(const b of rows){const key=tripKey(b);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(b);}
   return [...groups].map(([key,members])=>({key,members,anchor:members[0],total:passengerCount(members),window:tripWindow(members)}));
 };
-export const capacityError = (total,seats) => !Number.isSafeInteger(total)||total<0||!Number.isSafeInteger(Number(seats))||Number(seats)<1||total>Number(seats)?`Not enough seats. This trip requires ${total} seats, but the selected vehicle has only ${seats} seats. Please select a larger vehicle.`:'';
+export const capacityError = (total,seats) => !Number.isSafeInteger(total)||total<0||!Number.isSafeInteger(Number(seats))||Number(seats)<1||total>Number(seats)?`Not enough seats. This trip requires ${total} seats, but the selected car has only ${seats} seats. Please select a larger car.`:'';
 // Actual occupation continues until Admin closes the trip, even after planned return.
 export const isRunning = trip => trip.members.some(b=>b.status==='IN_PROGRESS');
-export const isOverdue = (trip,now=Date.now()) => isRunning(trip) && +new Date(trip.window.returnAt)<now;
+export const isOverdue = (trip,now=Date.now()) => isRunning(trip) && companyInstant(trip.window.returnAt)<now;
 export const actualWindow = (trip,now=Date.now()) => {
-  const starts=trip.members.filter(b=>b.startedAt).map(b=>b.startedAt).sort((a,b)=>+new Date(a)-+new Date(b));
+  const starts=trip.members.filter(b=>b.startedAt).map(b=>b.startedAt).sort((a,b)=>companyInstant(a)-companyInstant(b));
   if(!starts.length && !isRunning(trip))return null;
-  const ends=trip.members.filter(b=>b.completedAt).map(b=>b.completedAt).sort((a,b)=>+new Date(b)-+new Date(a));
+  const ends=trip.members.filter(b=>b.completedAt).map(b=>b.completedAt).sort((a,b)=>companyInstant(b)-companyInstant(a));
   return {pickupAt:starts[0]||trip.window.pickupAt,returnAt:isRunning(trip)?new Date(now):ends[0]||null};
 };
 // Lock a running or due trip until it leaves the active state; planned return never unlocks it.
 const activeResourceRows = rows => rows.filter(b=>['ASSIGNED','IN_PROGRESS'].includes(b.status));
 const tripAwaitingEnd = (trip,now) => trip.members.some(b=>b.status==='IN_PROGRESS' ||
-  (b.status==='ASSIGNED' && b.pickupAt && +new Date(b.pickupAt)<=now));
+  (b.status==='ASSIGNED' && b.pickupAt && companyInstant(b.pickupAt)<=now));
 export const resourceAwaitingEnd = (rows,id,kind,excludedTrip=null,now=Date.now()) => Boolean(id && groupTrips(activeResourceRows(rows)).some(t=>
   t.key!==excludedTrip && t.members.some(b=>b[kind]===id) && tripAwaitingEnd(t,now)));
 // Do not start a later trip while another trip is running or an earlier reservation is due.
 export const resourceBlocksStart = (rows,trip,now=Date.now()) => {
-  const departure=+new Date(trip.window.pickupAt),b=trip.anchor;
+  const departure=companyInstant(trip.window.pickupAt),b=trip.anchor;
+  const earlyRecurring=departure>now&&trip.members.some(m=>m.recurringScheduleId!=null);
   return activeResourceRows(rows).some(o=>tripKey(o)!==trip.key &&
     ((b.vehicleId&&o.vehicleId===b.vehicleId)||(b.driverId&&o.driverId===b.driverId)) &&
-    (o.status==='IN_PROGRESS'||(o.status==='ASSIGNED'&&o.pickupAt&&+new Date(o.pickupAt)<=now&&+new Date(o.pickupAt)<departure)));
+    (o.status==='IN_PROGRESS'||(o.status==='ASSIGNED'&&o.pickupAt&&companyInstant(o.pickupAt)<departure&&
+      (companyInstant(o.pickupAt)<=now||(earlyRecurring&&(!o.returnAt||companyInstant(o.returnAt)>now))))));
 };
 // One availability decision for selection, display and validation. Future
 // reservations may coexist with an unfinished trip, but they are never "Available now".
 const validResourceWindow = window => Boolean(window?.pickupAt && window?.returnAt &&
-  Number.isFinite(+new Date(window.pickupAt)) && Number.isFinite(+new Date(window.returnAt)) &&
-  +new Date(window.pickupAt)<+new Date(window.returnAt));
+  Number.isFinite(companyInstant(window.pickupAt)) && Number.isFinite(companyInstant(window.returnAt)) &&
+  companyInstant(window.pickupAt)<companyInstant(window.returnAt));
 export const resourceAvailability = (rows,window,id,kind,excludedTrip=null,now=Date.now()) => {
   if(!id || !validResourceWindow(window))return {blocked:true,reason:'Invalid resource schedule'};
   const matching=groupTrips(activeResourceRows(rows)).filter(t=>t.key!==excludedTrip&&t.members.some(b=>b[kind]===id));
   const unfinished=matching.some(t=>tripAwaitingEnd(t,now));
-  const futureAllowed=+new Date(window.pickupAt)>now;
+  const futureAllowed=companyInstant(window.pickupAt)>now;
   if(unfinished&&!futureAllowed)return {blocked:true,reason:'Awaiting End Trip'};
   if(matching.some(t=>!validResourceWindow(t.window)||t.members.some(b=>!validResourceWindow(b))))return {blocked:true,reason:'Invalid resource schedule'};
-  if(matching.some(t=>+new Date(t.window.pickupAt)<+new Date(window.returnAt)&&+new Date(window.pickupAt)<+new Date(t.window.returnAt)))return {blocked:true,reason:'Schedule conflict'};
+  if(matching.some(t=>companyInstant(t.window.pickupAt)<companyInstant(window.returnAt)&&companyInstant(window.pickupAt)<companyInstant(t.window.returnAt)))return {blocked:true,reason:'Schedule conflict'};
   return {blocked:false,reason:unfinished?'Busy now — future reservation only':''};
 };
 // Keep the existing public conflict helper semantics for callers without a selected resource.
@@ -90,15 +93,16 @@ export const resourceStatus = (resource,rows,kind,now=Date.now()) => {
   if(matching.some(t=>tripAwaitingEnd(t,now)))return 'Reserved';
   return 'Available now';
 };
-export const validCompletion = (members,confirmed,manual,time,now=Date.now()) => Boolean(confirmed && members.length && members.every(b=>b.status==='IN_PROGRESS') && (!manual || (time && Number.isFinite(+new Date(time)) && +new Date(time)<=now && members.every(b=>!b.startedAt || +new Date(time)>=+new Date(b.startedAt)))));
+export const validCompletion = (members,confirmed,manual,time,now=Date.now()) => Boolean(confirmed && members.length && members.every(b=>b.status==='IN_PROGRESS') && (!manual || (time && Number.isFinite(companyInstant(time)) && companyInstant(time)<=now && members.every(b=>!b.startedAt || companyInstant(time)>=companyInstant(b.startedAt)))));
 
 
 export const hasScheduleProposal = b => Boolean(b?.proposedPickupAt || b?.proposedReturnAt);
-export const proposalExpired = (b,now=Date.now()) => hasScheduleProposal(b) && (!b.responseDeadline || !(+new Date(b.responseDeadline)>now) || !(+new Date(b.proposedPickupAt)>now));
-export const canAssign = (b,now=Date.now(),allowReschedule=false) => Boolean(b && !b.adminDeletedAt && ['APPROVED','PENDING_ASSIGNMENT'].includes(b.status) && !hasScheduleProposal(b) && (allowReschedule || +new Date(b.returnAt)>now));
+export const proposalExpired = (b,now=Date.now()) => hasScheduleProposal(b) && (!b.responseDeadline || !(companyInstant(b.responseDeadline)>now) || !(companyInstant(b.proposedPickupAt)>now));
+export const canAssign = (b,now=Date.now(),allowReschedule=false) => Boolean(b && !b.adminDeletedAt && ['APPROVED','PENDING_ASSIGNMENT'].includes(b.status) && !hasScheduleProposal(b) && (allowReschedule || companyInstant(b.returnAt)>now));
 export const isReturnLeg = b => Boolean(b?.parentRequestId);
 export const waitingForReturn = b => isReturnLeg(b) && !b.adminDeletedAt && ['APPROVED','PENDING_ASSIGNMENT'].includes(b.status) && !(b.advanceScheduledReturn===true && b.requestedPickupAt && b.requestedReturnAt);
 export const journeyKey = b => b.parentRequestId || b.id;
+export const journeyTypeLabel = b => isReturnLeg(b)||b?.roundTrip===true?'Round Trip':b?.roundTrip===false?'One Way':'Legacy trip';
 export const journeyLegLabel = b => isReturnLeg(b)?'Return leg':b.roundTrip===true?'Outbound leg':b.roundTrip===false?'One Way':'Legacy trip';
 export const showPickup = b => waitingForReturn(b)?(b.requestedPickupAt || b.preferredReturnAt):b.pickupAt;
 export const showArrival = b => waitingForReturn(b)|| (b.roundTrip!=null&&!b.assignedAt&&!['ASSIGNED','IN_PROGRESS','COMPLETED'].includes(b.status)&&!(b.advanceScheduledReturn===true&&b.requestedReturnAt))?null:b.returnAt;
@@ -106,17 +110,17 @@ export const completedJourneys = rows => new Set(rows.filter(b=>b.selfReturnAt |
 export const requestDisplayStatus = (b,now=Date.now()) => b?.selfReturnAt ? 'SELF_RETURN' : waitingForReturn(b) ? 'WAITING_FOR_RETURN' : b?.roundTrip===true&&!isReturnLeg(b)&&b.status==='COMPLETED' ? 'OUTBOUND_COMPLETED' : b?.adminDeletedAt ? 'ADMIN_DELETED' : b?.status==='PENDING_ASSIGNMENT' && hasScheduleProposal(b) ? (proposalExpired(b,now)?'PROPOSAL_EXPIRED':'AWAITING_USER_CONFIRMATION') : b?.status;
 
 // Calendar day for dispatch: confirmed legs use the actual assigned day; flexible returns have no fixed day.
-export const requestedDay = b => String(b?.requestedPickupAt || b?.pickupAt || '').slice(0,10);
-const dayOf = value => typeof value==='string' && /^\d{4}-\d{2}-\d{2}T/.test(value)?value.slice(0,10):null;
+export const requestedDay = b => dateKey(b?.requestedPickupAt || b?.pickupAt);
+const dayOf = value => dateKey(value)||null;
 export const groupingDay = b => ['ASSIGNED','IN_PROGRESS','COMPLETED'].includes(b.status) ? dayOf(b.pickupAt) : isReturnLeg(b) ? dayOf(showPickup(b)) : dayOf(b.requestedPickupAt || b.pickupAt);
 export const sameGroupingDay = rows => {const days=rows.map(groupingDay).filter(Boolean);return rows.every(b=>groupingDay(b)||waitingForReturn(b)) && new Set(days).size<=1;};
-const afterArrival = (b,departureAt) => !isReturnLeg(b)||!b.waitingSince||+new Date(departureAt)>=+new Date(b.waitingSince);
+const afterArrival = (b,departureAt) => !isReturnLeg(b)||!b.waitingSince||companyInstant(departureAt)>=companyInstant(b.waitingSince);
 export const assignmentDayAllowed = (members,departureAt) => Boolean(dayOf(departureAt) && sameGroupingDay(members) && members.every(b=>afterArrival(b,departureAt) && (!groupingDay(b)||((members.every(m=>!isReturnLeg(m)))||groupingDay(b)===dayOf(departureAt)))));
 export const joinDayAllowed = (members,target,departureAt) => Boolean(target && dayOf(departureAt) && dayOf(departureAt)===dayOf(target.window.pickupAt) && sameGroupingRoute([...target.members,...members]) && [...target.members,...members].every(b=>afterArrival(b,departureAt) && (!groupingDay(b)||groupingDay(b)===dayOf(departureAt))));
 export const defaultJoinArrival = target => target?.window?.returnAt || '';
 export const allowsSharedTrip = b => !b?.recurringScheduleId || b.allowSharedTrip === true;
 export const fixedRecurringWindow = b => Boolean(b?.recurringScheduleId && (!isReturnLeg(b)||b.status==='ASSIGNED'||(b.requestedPickupAt&&b.requestedReturnAt)));
-const sameWindow = (a,b) => Boolean(a?.pickupAt&&a?.returnAt&&b?.pickupAt&&b?.returnAt&&+new Date(a.pickupAt)===+new Date(b.pickupAt)&&+new Date(a.returnAt)===+new Date(b.returnAt));
+const sameWindow = (a,b) => Boolean(a?.pickupAt&&a?.returnAt&&b?.pickupAt&&b?.returnAt&&companyInstant(a.pickupAt)===companyInstant(b.pickupAt)&&companyInstant(a.returnAt)===companyInstant(b.returnAt));
 export const sharedGroupAllowed = rows => rows.length<=1 || rows.every(allowsSharedTrip);
 export const protectedGroupWindow = rows => rows.length>1 ? rows.find(fixedRecurringWindow) : undefined;
 export const preservesSharedWindow = (rows,pickupAt,returnAt) => rows.length<=1 || rows.filter(fixedRecurringWindow).every(b=>sameWindow(b,{pickupAt,returnAt}));
@@ -125,12 +129,12 @@ export const sameGroupingRoute = rows => sameTripRoute(rows) && sameGroupingDay(
 export const groupPeers = (booking,ready) => ready.filter(b=>b.id!==booking.id && sameGroupingRoute([booking,b]));
 export const joinWindow = (members,target,departureAt,returnAt,now=Date.now()) => {
   if(!members.length||!target||!target.members.every(b=>b.status==='ASSIGNED'&&!b.startedAt)||!joinDayAllowed(members,target,departureAt))return null;
-  const start=+new Date(departureAt||'invalid'),end=+new Date(returnAt||'invalid');
+  const start=companyInstant(departureAt||'invalid'),end=companyInstant(returnAt||'invalid');
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end<=now)return null;
   const combined=[...target.members,...members];
   if(!preservesSharedWindow(combined,departureAt,returnAt))return null;
   if(combined.some(fixedRecurringWindow)&&!sameWindow(target.window,{pickupAt:departureAt,returnAt}))return null;
-  if(start!==+new Date(target.window.pickupAt)&&start<now-60000)return null;
+  if(start!==companyInstant(target.window.pickupAt)&&start<now-60000)return null;
   return {pickupAt:departureAt,returnAt};
 };
 // Moving a trip is atomic at the dispatch level: select every unstarted member.
@@ -148,7 +152,7 @@ export const matchingTrips = (incoming,trips,vehicles,drivers,active,now=Date.no
   return trips.filter(t=>!t.members.some(b=>ids.has(b.id))&&joinWindow(incoming,t,t.window.pickupAt,t.window.returnAt,now))
     .map(t=>{const v=vehicles.find(v=>v.id===t.anchor.vehicleId),d=drivers.find(d=>d.id===t.anchor.driverId);
       const total=t.total+passengerCount(incoming),window={pickupAt:t.window.pickupAt,returnAt:defaultJoinArrival(t)};
-      const futureReservation=+new Date(window.pickupAt)>now;
+      const futureReservation=companyInstant(window.pickupAt)>now;
       const locked=!futureReservation&&(resourceAwaitingEnd(remaining,t.anchor.vehicleId,'vehicleId',t.key,now)||resourceAwaitingEnd(remaining,t.anchor.driverId,'driverId',t.key,now));
       const consistent=t.members.every(b=>b.vehicleId===t.anchor.vehicleId&&b.driverId===t.anchor.driverId);
       const fits=Boolean(v?.active&&d?.active&&consistent&&!locked&&!capacityError(total,v.seats));
@@ -157,7 +161,7 @@ export const matchingTrips = (incoming,trips,vehicles,drivers,active,now=Date.no
       const resourceBlockReason=resourceChecks.find(check=>check.blocked)?.reason;
       const awaitingEnd=resourceAwaitingEnd(remaining,t.anchor.vehicleId,'vehicleId',t.key,now)||resourceAwaitingEnd(remaining,t.anchor.driverId,'driverId',t.key,now);
       return {trip:t,vehicle:v,total,fits:fits&&!scheduleConflict,scheduleConflict,awaitingEnd,resourceBlockReason};})
-    .sort((a,b)=>Number(b.fits)-Number(a.fits)||Number(a.scheduleConflict)-Number(b.scheduleConflict)||Math.abs(+new Date(a.trip.window.pickupAt)-+new Date(incoming[0].pickupAt))-Math.abs(+new Date(b.trip.window.pickupAt)-+new Date(incoming[0].pickupAt)));
+    .sort((a,b)=>Number(b.fits)-Number(a.fits)||Number(a.scheduleConflict)-Number(b.scheduleConflict)||Math.abs(companyInstant(a.trip.window.pickupAt)-companyInstant(incoming[0].pickupAt))-Math.abs(companyInstant(b.trip.window.pickupAt)-companyInstant(incoming[0].pickupAt)));
 };
 
 // The explicit confirmation belongs to this exact scheduled trip and passenger selection.

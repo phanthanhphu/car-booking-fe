@@ -1,12 +1,13 @@
+import { companyInstant } from '../utils/date.js';
 import PassengerList from "./PassengerList";
 import { canEditCarRequest } from './approvalPermissions.js';
 import { auditDisplay } from './auditDisplay.js';
 import NewCarRequestPage from './NewCarRequestPage';
 import EditOutlined from '@mui/icons-material/EditOutlined';
-import { t as uiText, useLanguage, paginationText, paginationAria } from '../i18n/language';
+import { tr, t as uiText, useLanguage, paginationText, paginationAria } from '../i18n/language';
 import VehiclePhoto from './VehiclePhoto';
 import { Tabs, Tab, TablePagination } from '@mui/material';
-import { proposalExpired, requestDisplayStatus, journeyLegLabel, showPickup, showArrival, isReturnLeg } from './carTripUtils';
+import { proposalExpired, requestDisplayStatus, journeyLegLabel, journeyTypeLabel, showPickup, showArrival, isReturnLeg } from './carTripUtils';
 import { CompactRoute, DetailGrid } from './CompactDetails';
 import { PAGE_SIZES, paginate } from './pagination';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -65,6 +66,8 @@ export default function MyCarBookingsPage() {
   const { user, isReadOnly, canCreateBooking } = useAuth();
   const readOnly = isReadOnly || user?.role === 'VIEWER';
   const { rows, loading, refreshing, error, setError, refresh } = useCarLoad('/car-bookings/mine');
+  const sharedLoad=useCarLoad('/car-bookings/shared');
+  const sharedData=useMemo(()=>(Array.isArray(sharedLoad.rows)?sharedLoad.rows:[]).map(row=>({...row,sharedReadOnly:true,route:route(row),vehicle:vehicle(row),driver:row.assignedDriverName||'-'})),[sharedLoad.rows]);
   const [searchParams, setSearchParams] = useSearchParams();
   const [editing,setEditing]=useState(null);
   const [viewId, setViewId] = useState(null);
@@ -75,19 +78,20 @@ export default function MyCarBookingsPage() {
   const [success, setSuccess] = useState(location.state?.submitted ? 'Your request was submitted to your Manager. Email will be sent when SMTP is configured.' : '');
   const data = useMemo(() => (Array.isArray(rows) ? rows : []).map((row) => ({ ...row, displayStatus: requestDisplayStatus(row), route: route(row), vehicle: vehicle(row), vehicleFilter: row.vehicleId || row.assignedVehiclePlate || (vehicle(row) === '-' ? '__unassigned__' : vehicle(row)), driver: row.assignedDriverName || '-' })), [rows]);
   const vehicleOptions = useMemo(() => [...new Map(data.map((row) => [row.vehicleFilter, { value: row.vehicleFilter, label: row.vehicle === '-' ? 'Not assigned' : row.vehicle }])).values()].sort((a,b) => a.label.localeCompare(b.label)), [data]);
-  const upcoming=data.filter(r=>['ASSIGNED','IN_PROGRESS'].includes(r.status)).sort((a,b)=>+new Date(a.pickupAt)-+new Date(b.pickupAt)).filter(r=>r.status==='IN_PROGRESS'||+new Date(r.returnAt)>Date.now());
-  const view = data.find((row) => row.id === viewId);
+  const upcoming=data.filter(r=>['ASSIGNED','IN_PROGRESS'].includes(r.status)).sort((a,b)=>companyInstant(a.pickupAt)-companyInstant(b.pickupAt)).filter(r=>r.status==='IN_PROGRESS'||companyInstant(r.returnAt)>Date.now());
+  const view = data.find((row) => row.id === viewId)||sharedData.find(row=>row.id===viewId);
   useEffect(() => {
     const id = searchParams.get('booking');
-    if (id && data.some((row) => row.id === id)) {
+    if (id && (data.some(row=>row.id===id)||sharedData.some(row=>row.id===id))) {
+      if(!data.some(row=>row.id===id))setTripTab(2);
       setViewId(id);
       setSearchParams((previous) => { const next = new URLSearchParams(previous); next.delete('booking'); return next; }, { replace: true });
     }
-  }, [searchParams, data, setSearchParams]);
-  const openAction = (row, action) => { setActionError(''); setTarget({ row, action }); };
+  }, [searchParams, data, sharedData, setSearchParams]);
+  const openAction = (row, action) => { if(row.sharedReadOnly||row.requesterId!==user?.id)return;setActionError(''); setTarget({ row, action }); };
   const closeAction = () => { if (!submitLock.current) { setTarget(null); setActionError(''); } };
   async function confirmAction() {
-    if (!target || readOnly || submitLock.current) return;
+    if (!target || readOnly || target.row.sharedReadOnly || target.row.requesterId!==user?.id || submitLock.current) return;
     submitLock.current = true; setBusy(true); setActionError(''); setError(''); setSuccess('');
     try {
       await carApi.patch(`/car-bookings/${encodeURIComponent(target.row.id)}/${target.action}`);
@@ -110,17 +114,17 @@ export default function MyCarBookingsPage() {
     {!readOnly && !isReturnLeg(row) && futureStatus.includes(row.status) && <Tooltip title={uiText("Cancel")}><IconButton aria-label={uiText("Cancel request")} size="small" color="warning" onClick={() => openAction(row, 'cancel')}><CancelOutlined sx={{ fontSize: 17 }}/></IconButton></Tooltip>}
   </Stack>;
   return <Box className="desktop-workspace">
-    <PageHeader title={readOnly?uiText("My Car Requests (read-only)"):uiText("My Car Requests")} subtitle={readOnly ? uiText("Your car request history (read-only)") : uiText("Complete list of your car booking requests")} actions={<Stack direction="row" spacing={1}><ReloadButton onClick={refresh} loading={loading||refreshing}/>{!readOnly && canCreateBooking && <Button variant="contained" size="small" startIcon={<AddOutlined/>} onClick={() => navigate('/car-calendar?new=1')}>{uiText("New Request")}</Button>}</Stack>}/>
+    <PageHeader title={readOnly?uiText("My Car Requests (read-only)"):uiText("My Car Requests")} subtitle={readOnly ? uiText("Your car request history (read-only)") : uiText("Complete list of your car booking requests")} actions={<Stack direction="row" spacing={1}><ReloadButton onClick={()=>{void refresh();void sharedLoad.refresh();}} loading={loading||refreshing||sharedLoad.loading||sharedLoad.refreshing}/>{!readOnly && canCreateBooking && <Button variant="contained" size="small" startIcon={<AddOutlined/>} onClick={() => navigate('/car-calendar?new=1')}>{uiText("New Request")}</Button>}</Stack>}/>
     <Message error={error} success={success}/>
-    <Tabs value={tripTab} onChange={(_,v)=>setTripTab(v)} sx={{flexShrink:0}}><Tab label={uiText("All Legs")}/><Tab label={`${uiText("Upcoming")} (${upcoming.length})`}/></Tabs>
+    <Tabs value={tripTab} onChange={(_,v)=>setTripTab(v)} sx={{flexShrink:0}}><Tab label={uiText("All Legs")}/><Tab label={`${uiText("Upcoming")} (${upcoming.length})`}/><Tab label={`${tr("Shared Trips","Chuyến đi chung")} (${sharedData.length})`}/></Tabs>
     {tripTab===1&&<Box className="desktop-workspace"><Box className="desktop-data-body">{!loading&&upcoming.length>0&&<Box sx={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:1,alignContent:'start'}}>{upcomingPage.rows.map(r=><Box key={r.id} sx={{bgcolor:'background.paper',border:'1px solid',borderColor:'divider',borderRadius:'4px',p:1,minWidth:0}}><Stack direction="row" alignItems="center" justifyContent="space-between" gap={.5}><CarStatus status={r.status}/><Typography variant="caption">{r.passengers}{" " + uiText("pax")}</Typography></Stack><Typography variant="body2" fontWeight={650} noWrap title={`${r.pickupLocation} → ${r.destination}`} sx={{mt:.5}}>{r.pickupLocation} → {r.destination}</Typography><Typography variant="caption" component="div" noWrap>{formatDateTime(r.pickupAt)}</Typography><Stack direction="row" alignItems="center" gap={.5}>{r.vehicleId&&<VehiclePhoto booking={r} width={62} height={38}/>}<Typography variant="caption" color="text.secondary" noWrap sx={{flex:1,minWidth:0}} title={`${r.vehicle} · ${r.driver}`}>{r.vehicle} · {r.driver}</Typography><Button size="small" onClick={()=>setViewId(r.id)}>{uiText("Details")}</Button></Stack></Box>)}</Box>}{!loading&&upcoming.length===0&&<Typography sx={{p:1}}>{uiText("No upcoming trips.")}</Typography>}</Box><TablePagination labelRowsPerPage={uiText("Rows per page")} labelDisplayedRows={paginationText} getItemAriaLabel={paginationAria} component="div" count={upcomingPage.count} page={upcomingPage.page} rowsPerPage={upSize} rowsPerPageOptions={PAGE_SIZES} onPageChange={(_,v)=>setUpPage(v)} onRowsPerPageChange={e=>{setUpSize(Number(e.target.value));setUpPage(0);}} showFirstButton showLastButton disabled={loading}/></Box>}
     {tripTab===0&&<MainCard content={false} sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
       <DataTable loading={loading} rows={data}
         searchFields={[{ key: 'route', label: 'Route' }, { key: 'purpose', label: 'Purpose' }]}
-        filters={[{ key: 'displayStatus', label: 'Statuses', options: statusOptions, width: 175 }, { key: 'vehicleFilter', label: 'Vehicles', options: vehicleOptions, width: 175 }]}
+        filters={[{ key: 'displayStatus', label: 'Statuses', options: statusOptions, width: 175 }, { key: 'vehicleFilter', label: 'Cars', options: vehicleOptions, width: 175 }]}
         columns={[
           { key: 'route', label: 'Route', render: (row) => <Box sx={{ minWidth: 155, maxWidth: 275, overflowWrap: 'anywhere' }}><Button variant="text" size="small" onClick={() => setViewId(row.id)} sx={{ p: 0, textAlign: 'left', justifyContent: 'flex-start', textTransform: 'none', fontWeight: 700 }}>{row.route}</Button><Typography variant="caption" display="block">{uiText(journeyLegLabel(row))}</Typography><Typography sx={{ fontSize: '.7rem', color: '#5C6B7A', mt: .2, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 1, overflow: 'hidden' }}>{row.purpose}</Typography></Box> },
-          { key: 'vehicle', label: 'Vehicle' },
+          { key: 'vehicle', label: 'Car' },
           { key: 'driver', label: 'Driver' },
           { key: 'pickupAt', label: 'Pickup Time', render: (row) => formatDateTime(showPickup(row)) },
           { key: 'returnAt', label: 'Estimated arrival', render: (row) => formatDateTime(showArrival(row)) },
@@ -130,20 +134,32 @@ export default function MyCarBookingsPage() {
           { key: 'actions', label: 'Actions', sortable: false, align: 'right', render: actionIcons }
         ]}/>
     </MainCard>}
+    {tripTab===2&&<MainCard content={false} sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
+      <Alert severity="info">{tr('Trips booked by another employee that include your email. You can view the trip but cannot change it.','Chuyến xe do nhân viên khác đặt có email của bạn. Bạn chỉ được xem, không được thay đổi.')}</Alert>
+      <Message error={sharedLoad.error}/>
+      <DataTable loading={sharedLoad.loading} rows={sharedData} searchFields={[{key:'route',label:'Route'},{key:'requesterName',label:'Requester'}]} columns={[
+        {key:'route',label:'Route',render:r=><Button size="small" onClick={()=>setViewId(r.id)} sx={{textTransform:'none',textAlign:'left'}}>{r.route}</Button>},
+        {key:'requesterName',label:'Requester'},{key:'pickupAt',label:'Pickup Time',render:r=>formatDateTime(showPickup(r))},{key:'returnAt',label:'Estimated arrival',render:r=>formatDateTime(showArrival(r))},
+        {key:'vehicle',label:'Car'},{key:'driver',label:'Driver'},{key:'status',label:'Status',render:r=><CarStatus status={requestDisplayStatus(r)}/>},
+        {key:'actions',label:'Actions',sortable:false,render:r=><Button size="small" onClick={()=>setViewId(r.id)}>{uiText('View')}</Button>}
+      ]}/>
+    </MainCard>}
     <Dialog open={Boolean(view)} onClose={() => setViewId(null)} fullWidth maxWidth="md">
       <DialogTitle sx={{ fontSize: '.95rem', fontWeight: 650 }}>{uiText("Car Request Details")}</DialogTitle>
       <DialogContent dividers>{view && <>
         <CompactRoute pickup={view.pickupLocation} destination={view.destination} status={<CarStatus status={requestDisplayStatus(view)}/>}/>
         {view.vehicleId&&<Stack direction="row" alignItems="center" gap={1} sx={{mb:1}}><VehiclePhoto booking={view} width={100} height={60}/><Typography variant="body2">{view.assignedVehicleName}</Typography></Stack>}
-        <DetailGrid columns={3} fields={[
-          ['Purpose', view.purpose,true], ['Requester', view.requesterName], ['Requester email', view.requesterEmail], ['Department', view.department], ['Manager email', view.managerApprovalExempt?uiText("Not required"):view.managerEmail],
-          ['Trip type',uiText(journeyLegLabel(view))], ['Pickup time', formatDateTime(showPickup(view))], ['Estimated arrival', formatDateTime(showArrival(view))], ['Passengers', view.passengers], ['Requested at', formatDateTime(view.createdAt)], ['Approved at', formatDateTime(view.approvedAt)], ['Manager note / rejection reason', view.managerNote,true],
-          ['Vehicle', view.vehicle], ['Driver', view.driver], ['Driver phone', view.assignedDriverPhone], ['Assigned at', formatDateTime(view.assignedAt)], ['Assignment note', view.assignmentNote,true], ['Pending reason', view.pendingReason,true], ['Reason for deletion',view.adminDeleteReason,true], ['Deleted at',view.adminDeletedAt&&formatDateTime(view.adminDeletedAt)], ['Response deadline', formatDateTime(view.responseDeadline)], ['Proposed pickup', formatDateTime(view.proposedPickupAt)], ['Proposed return', formatDateTime(view.proposedReturnAt)], [view.startedAutomatically===true?'System start':'Started at', formatDateTime(view.startedAt)], ['Completed at', formatDateTime(view.completedAt)], ['Cancelled at', formatDateTime(view.cancelledAt)], ['Closure reason', view.closedReason,true]
+        {view.sharedReadOnly?<><Alert severity="info" sx={{mb:1}}>{tr('Read-only passenger access','Quyền hành khách – chỉ xem')}</Alert><DetailGrid columns={3} fields={[
+          ['Requester',view.requesterName],['Trip type',uiText(journeyTypeLabel(view))],['Trip leg',journeyTypeLabel(view)==='Round Trip'?uiText(journeyLegLabel(view)):null],['Passengers',view.passengers],['Pickup time',formatDateTime(showPickup(view))],['Estimated arrival',formatDateTime(showArrival(view))],['Car',view.vehicle],['Driver',view.driver],['Driver phone',view.assignedDriverPhone],['Proposed pickup',formatDateTime(view.proposedPickupAt)],['Proposed return',formatDateTime(view.proposedReturnAt)],['Response deadline',formatDateTime(view.responseDeadline)],['Started at',formatDateTime(view.startedAt)],['Completed at',formatDateTime(view.completedAt)]
+        ]}/></>:<><DetailGrid columns={3} fields={[
+          ['Purpose' , view.purpose,true], ['Requester', view.requesterName], ['Requester email', view.requesterEmail], ['Department', view.department], ['Manager email', view.managerApprovalExempt?uiText("Not required"):view.managerEmail],
+          ['Trip type',uiText(journeyTypeLabel(view))],['Trip leg',journeyTypeLabel(view)==='Round Trip'?uiText(journeyLegLabel(view)):null], ['Pickup time', formatDateTime(showPickup(view))], ['Estimated arrival', formatDateTime(showArrival(view))], ['Passengers', view.passengers], ['Requested at', formatDateTime(view.createdAt)], ['Approved at', formatDateTime(view.approvedAt)], ['Manager note / rejection reason', view.managerNote,true],
+          ['Car', view.vehicle], ['Driver', view.driver], ['Driver phone', view.assignedDriverPhone], ['Assigned at', formatDateTime(view.assignedAt)], ['Assignment note', view.assignmentNote,true], ['Pending reason', view.pendingReason,true], ['Reason for deletion',view.adminDeleteReason,true], ['Deleted at',view.adminDeletedAt&&formatDateTime(view.adminDeletedAt)], ['Response deadline', formatDateTime(view.responseDeadline)], ['Proposed pickup', formatDateTime(view.proposedPickupAt)], ['Proposed return', formatDateTime(view.proposedReturnAt)], [view.startedAutomatically===true?'System start':'Started at', formatDateTime(view.startedAt)], [view.completedAutomatically===true?'System completion (scheduled)':'Completed at', formatDateTime(view.completedAt)], ['Cancelled at', formatDateTime(view.cancelledAt)], ['Closure reason', view.closedReason,true]
         ]}/>
         <PassengerList bookings={[view]}/>
-        <Box component="details" sx={{mt:1.5,pt:1,borderTop:'1px solid',borderColor:'divider'}}><Typography component="summary" variant="body2" fontWeight={650} sx={{cursor:'pointer'}}>{uiText("Activity history")}</Typography><CarRequestHistory bookingId={view.id} updatedAt={view.updatedAt}/></Box>
+        <Box component="details" sx={{mt:1.5,pt:1,borderTop:'1px solid',borderColor:'divider'}}><Typography component="summary" variant="body2" fontWeight={650} sx={{cursor:'pointer'}}>{uiText("Activity history")}</Typography><CarRequestHistory bookingId={view.id} updatedAt={view.updatedAt}/></Box></>}
       </>}</DialogContent>
-      <DialogActions>{view&&!readOnly&&canEditCarRequest(view,user)&&<Button startIcon={<EditOutlined/>} onClick={()=>{setEditing(view);setViewId(null);}}>{uiText("Edit request")}</Button>}{view && !readOnly && hasProposal(view) && <><Button color="success" onClick={() => openAction(view, 'accept-proposal')}>{uiText("Accept time")}</Button><Button color="warning" onClick={() => openAction(view, 'decline-proposal')}>{uiText("Decline")}</Button></>}<Button onClick={() => setViewId(null)}>{uiText("Close")}</Button></DialogActions>
+      <DialogActions>{view&&!view.sharedReadOnly&&!readOnly&&canEditCarRequest(view,user)&&<Button startIcon={<EditOutlined/>} onClick={()=>{setEditing(view);setViewId(null);}}>{uiText("Edit request")}</Button>}{view && !view.sharedReadOnly && !readOnly && hasProposal(view) && <><Button color="success" onClick={() => openAction(view, 'accept-proposal')}>{uiText("Accept time")}</Button><Button color="warning" onClick={() => openAction(view, 'decline-proposal')}>{uiText("Decline")}</Button></>}<Button onClick={() => setViewId(null)}>{uiText("Close")}</Button></DialogActions>
     </Dialog>
     {editing&&<NewCarRequestPage key={editing.id} editing={editing} onClose={()=>setEditing(null)} onSubmitted={()=>{setEditing(null);setSuccess('Request updated successfully.');void refresh();}}/>}
     <Dialog open={Boolean(target)} onClose={busy ? undefined : closeAction} fullWidth maxWidth="xs">

@@ -20,11 +20,16 @@ export function setLanguage(next) {
 if (typeof document !== 'undefined') document.documentElement.lang = language;
 if (typeof window !== 'undefined') window.addEventListener('storage', e => { if (e.key === KEY || e.key === null) notify(readLanguage()); });
 export function useLanguage() { return useSyncExternalStore(subscribe, getLanguage, () => 'en'); }
+// Legacy server messages remain valid. Rename known display phrases only, never arbitrary user data.
+const carWords = { Vehicle:'Car', Vehicles:'Cars', vehicle:'car', vehicles:'cars' };
+const displayCarWords = key => key.replace(/\b(Vehicles|Vehicle|vehicles|vehicle)\b/g, word => carWords[word]);
 export function t(key) {
-  if (language !== 'vi' || typeof key !== 'string') return key;
-  if (Object.prototype.hasOwnProperty.call(vi,key)) return vi[key];
-  const capacity = /^Not enough seats\. This trip requires (\d+) seats, but the selected vehicle has only (\d+) seats\. Please select a larger vehicle\.$/.exec(key);
-  if (capacity) return `Không đủ ghế. Chuyến cần ${capacity[1]} ghế, xe đã chọn chỉ có ${capacity[2]} ghế. Hãy chọn xe lớn hơn.`;
+  if (typeof key !== 'string') return key;
+  const capacity = /^Not enough seats\. This trip requires (\d+) seats, but the selected (?:vehicle|car) has only (\d+) seats\. Please select a larger (?:vehicle|car)\.$/.exec(key);
+  if (capacity) return language === 'vi'
+    ? `Không đủ ghế. Chuyến cần ${capacity[1]} ghế, xe đã chọn chỉ có ${capacity[2]} ghế. Hãy chọn xe lớn hơn.`
+    : `Not enough seats. This trip requires ${capacity[1]} seats, but the selected car has only ${capacity[2]} seats. Please select a larger car.`;
+  if (Object.prototype.hasOwnProperty.call(vi,key)) return language === 'vi' ? vi[key] : displayCarWords(key);
   return key;
 }
 export function tr(en, vn) { return language === 'vi' ? vn : en; }

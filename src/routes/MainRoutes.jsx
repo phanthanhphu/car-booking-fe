@@ -1,3 +1,4 @@
+import { useAuth } from "../context/AuthContext";
 import { Navigate, Route } from 'react-router-dom';
 import DashboardLayout from '../layout/DashboardLayout';
 import CarDashboardPage from '../car/CarDashboardPage';
@@ -12,10 +13,10 @@ import CarResourcesPage from '../car/CarResourcesPage';
 import CarReportsPage from '../car/CarReportsPage';
 import CarEmailPage from '../car/CarEmailPage';
 import UserManagementPage from '../pages/UserManagementPage';
-import { CAR_MANAGEMENT_ROLES, CAR_APPROVAL_ROLES, CAR_REQUESTER_ROLES } from '../constants/access.js';
+import { CAR_MANAGEMENT_ROLES, CAR_REQUESTER_ROLES } from '../constants/access.js';
 import { RequireRoles, RequireAdmin, RequireAuth } from '../components/RequireRole';
 function RequesterRoute({children}){return <RequireRoles roles={CAR_REQUESTER_ROLES}>{children}</RequireRoles>;}
-function ManagerRoute({children}){return <RequireRoles roles={CAR_REQUESTER_ROLES}>{children}</RequireRoles>;}
+function ManagerRoute({children}){const {canReviewCars,loading}=useAuth();if(loading)return null;return canReviewCars?children:<Navigate to="/dashboard" replace/>;}
 export default function MainRoutes(){return <Route path="/" element={<RequireAuth><DashboardLayout/></RequireAuth>}>
  <Route index element={<Navigate to="/dashboard" replace/>}/>
  <Route path="dashboard" element={<CarDashboardPage/>}/>

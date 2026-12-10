@@ -2,7 +2,8 @@ import { formatDateTime } from '../utils/date.js';
 import { t as uiText, useLanguage, paginationText, paginationAria } from '../i18n/language';
 import { PAGE_SIZES, paginate } from './pagination';
 import { readRecipientList, persistRecipientList } from './recipientList';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRealtimeRefresh } from './useRealtimeRefresh';
 import {
   Alert, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogTitle, Divider, FormControlLabel, Grid, IconButton, MenuItem, Paper,
@@ -31,16 +32,14 @@ import PageHeader from '../components/PageHeader';
 const BASE = '/admin/mail';
 const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const EVENT_INFO = [
-  { id: "REQUEST_CREATED_ADMIN", label: "New request — pending manager approval", subtitle: "Approve or reject; assignment remains locked until approval" },
-  { id: "REJECTED_ADMIN", label: "Manager rejected request", subtitle: "No assignment permitted" },
-  { id: 'READY_TO_ASSIGN', label: 'Car request approved', subtitle: 'Admin must assign a vehicle and driver' },
+  { id: 'READY_TO_ASSIGN', label: 'Car assignment required', subtitle: 'Admin must assign a car and driver' },
   { id: 'PROPOSAL_ACCEPTED', label: 'Proposed time accepted', subtitle: 'Requester accepted the alternative time' },
   { id: 'PROPOSAL_DECLINED', label: 'Proposed time declined', subtitle: 'Admin needs another option' },
   { id: 'CANCELLED_ADMIN', label: 'Car request cancelled', subtitle: 'Request cancelled; other shared passengers may remain' }
 ];
 const EMPTY_SENDER = { id: null, email: '', displayName: 'Car Booking System', enabled: true,
   smtpUsername: '', smtpPassword: '', smtpHost: '', smtpPort: '587', smtpSecurity: 'STARTTLS' };
-const EMPTY_RULES = Object.fromEntries(EVENT_INFO.map(e=>[e.id,true]));
+const EMPTY_RULES = {REQUEST_CREATED_ADMIN:false,REJECTED_ADMIN:false,...Object.fromEntries(EVENT_INFO.map(e=>[e.id,true]))};
 const panelSx = { border: '1px solid #D9E1E8', boxShadow: 'none', borderRadius: '4px', p: 1, bgcolor: '#fff' };
 const muted = { color: '#5C6B7A', fontSize: '.78rem' };
 const heading = { color: '#1A3857', fontWeight: 650, fontSize: '1rem' };
@@ -78,7 +77,9 @@ export default function CarEmailPage() {
   const [testSender, setTestSender] = useState('');
   const [recipientDialog, setRecipientDialog] = useState(null);
   const [recipientForm, setRecipientForm] = useState({ email: '', name: '', enabled: true });
-  const reload = useCallback(async () => {
+  const blockedRef=useRef(false), reloadRevision=useRef(0);
+  const reload = useCallback(async (background=false) => {
+    const revision=++reloadRevision.current;
     // /website-link was added later than the original mail-management APIs.
     // A 404 from an older backend must never make all existing SMTP/recipient/rule
     // data disappear from the page. Only the optional URL feature is unavailable.
@@ -92,6 +93,8 @@ export default function CarEmailPage() {
       api.get(`${BASE}/status`), api.get(`${BASE}/senders`), api.get(`${BASE}/admin-recipients`),
       api.get(`${BASE}/car-notification-rules`), api.get(`${BASE}/outbox`), websiteRequest
     ]);
+    if(revision!==reloadRevision.current)return;
+    if(background&&blockedRef.current){setOutbox(outboxRes.data||[]);return;}
     setWebsiteLinkSupported(websiteResult.supported);
     if (websiteResult.supported) {
       const savedWebsiteUrl = websiteResult.response.data?.url || '';
@@ -170,6 +173,8 @@ export default function CarEmailPage() {
   };
   const rulesDirty = JSON.stringify(rules) !== JSON.stringify(rulesSaved);
   const websiteUrlDirty = websiteUrl.trim() !== websiteUrlSaved;
+  blockedRef.current=loading||Boolean(busy||senderEditor||recipientDialog!==null||testDialog||recipientsDirty||rulesDirty||websiteUrlDirty);
+  useRealtimeRefresh(()=>reload(true).catch(e=>setError(errorMessage(e))),{pause:blockedRef.current,types:['MAIL_CONFIG_CHANGED','MAIL_OUTBOX_CHANGED']});
   const websiteUrlValid = (() => {
     if (!websiteUrl.trim()) return true; // Clearing the URL disables new email links.
     try {

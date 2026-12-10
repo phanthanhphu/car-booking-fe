@@ -3,6 +3,8 @@ import globalApi, { authStorage, APP_EVENT_WS_URL, request } from '../routes/glo
 import { useAuth } from './AuthContext';
 import { retainEqual } from '../car/stableRefresh';
 import { connectCarEvents } from '../car/carEditEvents.js';
+import { ALL, DATA_EVENT, SIGNAL_KEY, createInvalidationBatch } from '../car/realtime.js';
+import { createRefreshQueue } from '../car/stableRefresh';
 
 // Shared application state for Car Booking only: account management and notifications.
 // This provider only owns account management and notifications.
@@ -82,8 +84,9 @@ export function AppDataProvider({ children }) {
 
   const refreshUsers = useCallback(async () => {
     if (!sessionUser || !isAdmin) { setUsers([]); return []; }
+    const token=authStorage.getToken();
     const next = (await globalApi.admin.users.list()).map(mapUser);
-    setUsers(next);
+    if(authStorage.getToken()===token)setUsers(old=>retainEqual(old,next));
     return next;
   }, [sessionUser?.id, isAdmin]);
 
@@ -101,26 +104,29 @@ export function AppDataProvider({ children }) {
   useEffect(() => {
     const token=authStorage.getToken();
     if (!sessionUser?.id || !token) return;
-    return connectCarEvents({
-      url: APP_EVENT_WS_URL,
-      ticket: () => request('/api/auth/ws-ticket', {method:'POST'}),
-      sessionValid: () => authStorage.getToken() === token,
-      onChange: () => {
-        window.dispatchEvent(new Event('car-booking:request-edited'));
-        refreshNotifications().catch(() => {});
-      }
+    const valid=()=>authStorage.getToken()===token;
+    const notificationQueue=createRefreshQueue(()=>refreshNotifications().catch(()=>{}));
+    const usersQueue=createRefreshQueue(()=>refreshUsers().catch(()=>{}));
+    const batch=createInvalidationBatch(types=>{
+      if(!valid())return;
+      window.dispatchEvent(new CustomEvent(DATA_EVENT,{detail:types}));
+      if(types.includes(ALL)||types.some(t=>t==='NOTIFICATION_CHANGED'||t.startsWith('CAR_'))) notificationQueue.refresh();
+      if(isAdmin&&(types.includes(ALL)||types.includes('USER_CHANGED'))) usersQueue.refresh();
     });
-  }, [sessionUser?.id, refreshNotifications]);
-  useEffect(() => {
-    if (!sessionUser) return undefined;
-    // Keep polling as fallback and for events not handled by the edit socket.
-    const interval = window.setInterval(() => {
-      if (!document.hidden) refreshNotifications().catch(() => {});
-    }, 30000);
-    const onFocus = () => refreshNotifications().catch(() => {});
-    window.addEventListener('focus', onFocus);
-    return () => { window.clearInterval(interval); window.removeEventListener('focus', onFocus); };
-  }, [sessionUser?.id, refreshNotifications]);
+    const local=e=>batch.push(e.detail);
+    const storage=e=>{if(e.key===SIGNAL_KEY&&e.newValue){try{batch.push(JSON.parse(e.newValue).type);}catch{}}};
+    const wake=()=>{if(!document.hidden&&valid())batch.push(ALL);};
+    const stop=connectCarEvents({url:APP_EVENT_WS_URL,ticket:()=>request('/api/auth/ws-ticket',{method:'POST'}),sessionValid:valid,onChange:type=>batch.push(type)});
+    window.addEventListener('car-booking:local-mutation',local);
+    window.addEventListener('storage',storage);
+    window.addEventListener('focus',wake);
+    window.addEventListener('online',wake);
+    window.addEventListener('pageshow',wake);
+    document.addEventListener('visibilitychange',wake);
+    const interval=window.setInterval(()=>{if(!document.hidden&&valid()){notificationQueue.refresh();if(isAdmin)usersQueue.refresh();}},30000);
+    return ()=>{stop();batch.dispose();notificationQueue.dispose();usersQueue.dispose();window.clearInterval(interval);
+      window.removeEventListener('car-booking:local-mutation',local);window.removeEventListener('storage',storage);window.removeEventListener('focus',wake);window.removeEventListener('online',wake);window.removeEventListener('pageshow',wake);document.removeEventListener('visibilitychange',wake);};
+  }, [sessionUser?.id, isAdmin, refreshNotifications, refreshUsers]);
 
   const addUser = useCallback(async (form) => {
     if (!isAdmin) throw new Error('Admin permission is required.');

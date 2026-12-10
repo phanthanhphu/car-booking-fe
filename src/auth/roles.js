@@ -1,4 +1,4 @@
-import { ROLES, CAR_MANAGEMENT_ROLES, CAR_APPROVAL_ROLES, CAR_REQUESTER_ROLES } from '../constants/access.js';
+import { ROLES, CAR_MANAGEMENT_ROLES, CAR_REQUESTER_ROLES } from '../constants/access.js';
 export { ROLES, ROLE_OPTIONS } from '../constants/access.js';
 
 export const hasRole = (user, ...roles) => Boolean(user?.role && user.enabled!==false && user.active!==false && roles.includes(user.role));
@@ -7,7 +7,7 @@ export const canManageBookings = (user) => hasRole(user, ROLES.ROOM_MANAGER, ROL
 export const canManageRooms = (user) => hasRole(user, ROLES.ROOM_MANAGER, ROLES.ADMIN);
 export const canManageUsers = (user) => hasRole(user, ROLES.ADMIN);
 export const canCreateBooking = user => hasRole(user, ...CAR_REQUESTER_ROLES);
-export const canEndCarTrip = user => hasRole(user, ROLES.ADMIN);
+export const canEndCarTrip = user => canManageCars(user);
 export const canManageCars = user => hasRole(user, ...CAR_MANAGEMENT_ROLES);
-export const canReviewCars = user => hasRole(user, ...CAR_APPROVAL_ROLES);
+export const canReviewCars = user => canManageCars(user) || (hasRole(user, ROLES.USER, ROLES.ROOM_MANAGER) && user.requestApprover === true);
 export const isReadOnlyViewer = (user) => hasRole(user, ROLES.VIEWER);

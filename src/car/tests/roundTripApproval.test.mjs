@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+const form=read('../NewCarRequestPage.jsx');
+assert.match(form,/carApi\.get\('\/car-bookings\/request-policy'\)/);
+assert.match(form,/const exempt=approvedEdit\?Boolean\(editing\.managerApprovalExempt\):policyReady&&!policy\.managerEmailRequired/);
+assert.match(form,/managerEmail:approvedEdit\?\(editing\.managerEmail\|\|null\):exempt\?null:form\.managerEmail\.trim\(\)/);
+assert.doesNotMatch(form,/roundTripApprovalExempt|roundTripTypeLocked|request-policy\?roundTrip/);
+assert.match(form,/onSubmitted\(saved\)/);
+const calendar=read('../CarCalendarPage.jsx');
+assert.match(calendar,/saved\?\.status==='PENDING_APPROVAL'\?'Your request was submitted to your Manager for approval\.'/);
+console.log('PASS: same account-based approval policy for both trip types, manager email payload, status-specific submission message (source wiring).');

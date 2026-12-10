@@ -1,3 +1,4 @@
+import { dateKey } from '../utils/date.js';
 // CarBooking timestamps are LocalDateTime (company wall-clock time), not UTC.
 export const USAGE_STATUSES = ['ASSIGNED', 'IN_PROGRESS', 'COMPLETED'];
 export const DASHBOARD_STATUSES = [
@@ -11,15 +12,12 @@ export const DASHBOARD_STATUSES = [
   ['UNABLE_TO_ASSIGN', 'Unable to assign', '#9F4251'],
   ['CANCELLED', 'Cancelled', '#64748B']
 ];
-export function companyToday(now = new Date()) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).map(p => [p.type, p.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
+export function companyToday(now = new Date()) { return dateKey(now); }
 export function monthRange(today = companyToday()) {
   const [y, m] = today.split('-').map(Number);
   return { from: `${today.slice(0, 7)}-01`, to: `${today.slice(0, 7)}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}` };
 }
-export const pickupDay = row => /^\d{4}-\d{2}-\d{2}/.test(row.pickupAt || '') ? row.pickupAt.slice(0, 10) : '';
+export const pickupDay = row => dateKey(row.pickupAt);
 export function filterPeriod(rows, from, to) {
   if (from && to && from > to) return [];
   return rows.filter(row => { const d = pickupDay(row); return d && (!from || d >= from) && (!to || d <= to); });

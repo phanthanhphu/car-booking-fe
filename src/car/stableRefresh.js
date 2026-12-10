@@ -15,21 +15,22 @@ export function createRefreshQueue(task) {
       active = null;
       const waiting = queued;
       queued = null;
-      if (waiting) run().then(waiting.resolve, waiting.reject);
+      if (waiting) run(waiting.background).then(waiting.resolve, waiting.reject);
     };
     promise.then(finish, finish);
     return promise;
   }
   return {
-    refresh(background = false) {
+    refresh(background = false, trailing = !background) {
       if (disposed) return Promise.resolve();
       if (!active) return run(background);
-      if (background) return active;
+      if (!trailing) return active;
       if (!queued) {
         let resolve, reject;
         const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
-        queued = { promise, resolve, reject };
+        queued = { promise, resolve, reject, background };
       }
+      if (!background) queued.background = false;
       return queued.promise;
     },
     dispose() { disposed = true; if (queued) { queued.resolve(); queued = null; } }

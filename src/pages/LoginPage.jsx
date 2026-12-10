@@ -76,7 +76,7 @@ export default function LoginPage() {
         <div className="cb-login-hero-content">
           <div className="cb-login-accent" />
           <h1>{uiText("Company travel,")}<br />{uiText("made simple.")}</h1>
-          <p>{uiText("Request a vehicle, get approval and track your trip.")}</p>
+          <p>{uiText("Request a car, get approval and track your trip.")}</p>
           <div className="cb-login-workflow" aria-label={uiText("Booking workflow")}>
             <span><DirectionsCarFilledOutlined aria-hidden="true" />{" " + uiText("Request")}</span>
             <i aria-hidden="true" />

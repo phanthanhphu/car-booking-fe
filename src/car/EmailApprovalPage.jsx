@@ -1,11 +1,12 @@
+import { useRealtimeRefresh } from './useRealtimeRefresh';
+import { BOOKING_EVENTS } from './realtime.js';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Stack } from '@mui/material';
 import { useAuth } from '../context/AuthContext';
 import { t as uiText, useLanguage } from '../i18n/language';
-import { carApi, CarTitle, CarPanel, CarStatus, dateText } from './CarShared';
-import { RequestSummary } from './CompactDetails';
-import PassengerList from './PassengerList';
+import { carApi, CarTitle, CarPanel } from './CarShared';
+import ApprovalRequestSummary from './ApprovalRequestSummary';
 import ApprovalDialog from './ApprovalDialog';
 import { canReviewBooking, designatedReviewer } from './approvalPermissions.js';
 
@@ -22,6 +23,7 @@ export default function EmailApprovalPage(){
     carApi.post('/car-bookings/email-approval/review',{token}).then(result=>{if(live){setState(result);setConfirm(result?.booking?.status==='PENDING_APPROVAL');}}).catch(e=>{if(live)setError(e.status?e.message:'Cannot connect to the system. Connect to the Youngone internal network and try again.');}).finally(()=>{if(live)setLoading(false);});
     return ()=>{live=false;};
   },[token,user?.id,reload]);
+  useRealtimeRefresh(async()=>{if(!token)return;try{const next=await carApi.post('/car-bookings/email-approval/review',{token});setState(old=>old?.booking?.id===next.booking?.id?next:old);}catch(e){if(e.status===401||e.status===403){setState(null);setError(e.message);}}},{pause:loading||confirm,enabled:Boolean(token&&state),types:BOOKING_EVENTS});
   const b=state?.booking, action=state?.action;
   const pending=Boolean(b&&canReviewBooking(b,user)&&designatedReviewer(b,user)&&['approve','reject'].includes(action));
   async function submitDecision(payload){
@@ -41,7 +43,7 @@ export default function EmailApprovalPage(){
         {loading&&<CircularProgress size={24}/>}
         {error&&<Alert severity="error">{uiText(error)}</Alert>}
         {success&&<Alert severity="success">{uiText(success)}</Alert>}
-        {b&&<><RequestSummary booking={b}><Typography variant="body2">{dateText(b.pickupAt)}</Typography><Typography variant="body2">{uiText('Purpose')}: {b.purpose}</Typography></RequestSummary><CarStatus status={b.status}/><PassengerList bookings={[b]}/></>}
+        {b&&<ApprovalRequestSummary booking={b} showStatus/>}
         {b&&!pending&&!success&&<Alert severity="info">{uiText('This request has already been processed or is no longer awaiting approval.')}</Alert>}
         <Stack direction="row" spacing={1} flexWrap="wrap">
           {pending&&<Button variant="contained" color={action==='reject'?'error':'success'} onClick={()=>setConfirm(true)}>{uiText(action==='reject'?'Reject':'Approve')}</Button>}

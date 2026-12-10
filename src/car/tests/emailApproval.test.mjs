@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {canReviewBooking,canEditCarRequest,designatedReviewer} from '../approvalPermissions.js';
 const b={id:'r',status:'PENDING_APPROVAL',requesterId:'owner',managerEmail:'manager@youngonevn.com',managerId:'m'};
-const m={id:'m',role:'USER',email:'MANAGER@YOUNGONEVN.COM'};
+const m={id:'m',role:'USER',requestApprover:true,email:'MANAGER@YOUNGONEVN.COM'};
 let n=0;function eq(a,b){assert.equal(a,b);n++;}
-eq(canReviewBooking(b,m),true);eq(designatedReviewer(b,m),true);
+eq(canReviewBooking(b,{...m,requestApprover:false}),false);eq(canReviewBooking(b,{...m,requestApprover:undefined}),false);eq(canReviewBooking(b,m),true);eq(designatedReviewer(b,m),true);
 eq(canReviewBooking({...b,managerId:null},m),true);
 eq(canReviewBooking(b,{...m,id:'other'}),false);
 eq(canReviewBooking(b,{...m,email:'other@youngonevn.com'}),false);

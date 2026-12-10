@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {mutationType,signalMutation,createInvalidationBatch,relevant,resourceEvents,SIGNAL_KEY} from '../realtime.js';
+import {createRefreshQueue} from '../stableRefresh.js';
+for (const [path,method,expected] of [
+ ['/api/car-bookings','POST','CAR_BOOKING_CHANGED'],['/api/car-bookings/id/finish','PATCH','CAR_BOOKING_CHANGED'],['/api/car-resources/drivers/id','DELETE','CAR_RESOURCE_CHANGED'],['/api/car-schedules/id','PUT','CAR_SCHEDULE_CHANGED'],['/api/car-locations','POST','CAR_LOCATION_CHANGED'],['/api/admin/mail/admin-recipients','PUT','MAIL_CONFIG_CHANGED'],['/api/admin/mail/outbox/1/retry','POST','MAIL_OUTBOX_CHANGED'],['/api/admin/users/1','PATCH','USER_CHANGED'],['/api/notifications/read-all','PATCH','NOTIFICATION_CHANGED'],['/api/car-bookings/email-approval/review','POST',null],['/api/admin/mail/car-templates/x/preview','POST',null],['/api/auth/ws-ticket','POST',null],['/api/car-bookings','GET',null]
+])assert.equal(mutationType(path,method),expected);
+const signals=[];globalThis.window={dispatchEvent:e=>signals.push(e.detail),localStorage:{setItem:(key,value)=>signals.push([key,JSON.parse(value)])}};
+signalMutation('CAR_BOOKING_CHANGED');signalMutation(null);assert.equal(signals.length,2);assert.equal(signals[0],'CAR_BOOKING_CHANGED');assert.equal(signals[1][0],SIGNAL_KEY);assert.deepEqual(Object.keys(signals[1][1]).sort(),['nonce','type']);delete globalThis.window;
+let task, emissions=[];const batch=createInvalidationBatch(types=>emissions.push(types),fn=>{task=fn;return 1;},()=>{task=null;});batch.push('CAR_BOOKING_CHANGED');batch.push('CAR_BOOKING_CHANGED');batch.push('USER_CHANGED');batch.push('INVALID');task();assert.deepEqual(emissions,[['CAR_BOOKING_CHANGED','USER_CHANGED']]);batch.push();batch.dispose();assert.equal(task,null);
+assert.equal(relevant({detail:['MAIL_OUTBOX_CHANGED']},resourceEvents('dashboard:1')),false);assert.equal(relevant({detail:['CAR_RESOURCE_CHANGED']},resourceEvents('assignment-resources')),true);assert.equal(relevant({detail:['DATA_CHANGED']},resourceEvents('/car-locations')),true);
+let finish;const calls=[];const queue=createRefreshQueue(background=>{calls.push(background);return new Promise(resolve=>{finish=resolve;});});const flush=()=>new Promise(resolve=>setImmediate(resolve));
+const first=queue.refresh(true);await flush();const trailing=queue.refresh(true,true);assert.equal(queue.refresh(true,true),trailing);assert.equal(queue.refresh(true),first);finish();await flush();assert.deepEqual(calls,[true,true]);finish();await trailing;queue.dispose();await queue.refresh();assert.equal(calls.length,2);
+console.log('PASS: mutation classification, cross-tab signal, coalescing, targeted invalidation, silent trailing refresh');

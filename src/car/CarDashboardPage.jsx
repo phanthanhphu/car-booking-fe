@@ -1,6 +1,8 @@
+import CompanyDateField from '../components/CompanyDateField.jsx';
+import { companyInstant, formatDate } from '../utils/date.js';
 import VehiclePhoto from './VehiclePhoto';
 import { canEndCarTrip } from '../auth/roles';
-import { canManageCars } from '../auth/roles.js';
+import { canReviewCars, canManageCars } from '../auth/roles.js';
 import { t as uiText, useLanguage, paginationText, paginationAria } from '../i18n/language';
 import companyPhoto from '../assets/images/background/car_booking_login.jpg';
 import { canAssign, isRunning, isOverdue, resourceStatus, requestDisplayStatus, waitingForReturn, journeyKey, completedJourneys, showPickup } from './carTripUtils';
@@ -48,7 +50,7 @@ function SectionTitle({ title, subtitle }) {
 }
 
 
-const displayDay = (date) => date ? date.split('-').reverse().join('/') : '—';
+const displayDay = (date) => date ? formatDate(date) : '—';
 const empty = () => <Typography sx={{ p: 1.5, fontSize: '.82rem', color: '#5C6B7A' }}>{uiText("No data in selected period.")}</Typography>;
 
 function TrendChart({ data }) {
@@ -87,8 +89,8 @@ export default function CarDashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const admin = canManageCars(user);
-  const manager = user?.role === 'ROOM_MANAGER';
-  const scope = `${user?.id || ''}:${user?.role || ''}`;
+  const manager = !admin && canReviewCars(user);
+  const scope = `${user?.id || ''}:${user?.role || ''}:${manager}`;
   const [dashboardTab,setDashboardTab]=useState(0);
   const [endKey,setEndKey]=useState(null),[tripPage,setTripPage]=useState(0),[tripSize,setTripSize]=useState(10);
   const [period, setPeriod] = useState(monthRange);
@@ -100,7 +102,7 @@ export default function CarDashboardPage() {
       admin ? carApi.get('/car-resources/vehicles') : Promise.resolve(null)
     ]);
     if (!bookings.every(Array.isArray)) throw new Error('Invalid booking response.');
-    if (admin && !Array.isArray(vehicles)) throw new Error('Invalid vehicle response.');
+    if (admin && !Array.isArray(vehicles)) throw new Error('Invalid car response.');
     return { rows:mergeBookings(...bookings), vehicles };
   }, { enabled:Boolean(user?.id), pollMs:admin?30000:0, tick:admin });
   const rows = current?.rows || [];
@@ -112,8 +114,8 @@ export default function CarDashboardPage() {
   const count = key => counts[key] || 0;
   const display = n => invalid || !current ? '—' : n;
   const tableRows = useMemo(()=>filtered.map(row=>({...row,route:`${row.pickupLocation || '—'} → ${row.destination || '—'}`,vehicle:[row.assignedVehiclePlate,row.assignedVehicleName].filter(Boolean).join(' — ') || '—',driver:row.assignedDriverName || '—'})).sort((a,b)=>String(b.pickupAt||'').localeCompare(String(a.pickupAt||''))),[filtered]);
-  const upcoming=groupTrips(rows.filter(b=>['ASSIGNED','IN_PROGRESS'].includes(b.status))).filter(t=>t.members.every(b=>b.status==='ASSIGNED')&&+new Date(t.window.pickupAt)>=Date.now()).sort((a,b)=>+new Date(a.window.pickupAt)-+new Date(b.window.pickupAt)).slice(0,3);
-  const running=groupTrips(rows.filter(b=>['ASSIGNED','IN_PROGRESS'].includes(b.status))).filter(isRunning).sort((a,b)=>+new Date(a.window.returnAt)-+new Date(b.window.returnAt));
+  const upcoming=groupTrips(rows.filter(b=>['ASSIGNED','IN_PROGRESS'].includes(b.status))).filter(t=>t.members.every(b=>b.status==='ASSIGNED')&&companyInstant(t.window.pickupAt)>=Date.now()).sort((a,b)=>companyInstant(a.window.pickupAt)-companyInstant(b.window.pickupAt)).slice(0,3);
+  const running=groupTrips(rows.filter(b=>['ASSIGNED','IN_PROGRESS'].includes(b.status))).filter(isRunning).sort((a,b)=>companyInstant(a.window.returnAt)-companyInstant(b.window.returnAt));
   const overdue=running.filter(t=>isOverdue(t));
   const runningPage=paginate(running,tripPage,tripSize);
   const available=current?.vehicles?.filter(v=>resourceStatus(v,rows,'vehicleId')==='Available now').length;
@@ -124,7 +126,7 @@ export default function CarDashboardPage() {
     {label:'Pending approval',value:pendingNow,icon:PendingActionsOutlined,tone:'#A86612',onClick:()=>navigate('/car-assignments?tab=approval')},
     {label:'Ready to assign',value:readyNow,icon:AssignmentTurnedInOutlined,tone:'#2E5B7A',onClick:()=>navigate('/car-assignments')},
     {label:'Waiting for Return',value:waitingNow,icon:PendingActionsOutlined,tone:'#A86612',onClick:()=>navigate('/car-assignments?tab=return')},
-    {label:'Available vehicles now',value:available??'—',icon:DirectionsCarOutlined,tone:'#237A50',onClick:()=>navigate('/vehicles')},
+    {label:'Available cars now',value:available??'—',icon:DirectionsCarOutlined,tone:'#237A50',onClick:()=>navigate('/vehicles')},
     {label:'Running trips',value:running.length,icon:EventAvailableOutlined,tone:'#2E6FA3',onClick:()=>setDashboardTab(3)}
   ] : [
     {label:'Requests',value:new Set(filtered.map(journeyKey)).size,icon:EventAvailableOutlined,tone:'#2E5B7A',onClick:()=>setDashboardTab(1)},
@@ -137,11 +139,11 @@ export default function CarDashboardPage() {
     <Message error={error}/>
     {admin&&<Typography variant="subtitle2" color="text.secondary" sx={{mb:.6}}>{uiText("Current operations")}</Typography>}
     {!admin&&<Box sx={{display:'flex',alignItems:'center',gap:1.5,mb:1,border:'1px solid #D9E1E8',borderRadius:'4px',overflow:'hidden',bgcolor:'background.paper'}}><Box component="img" src={companyPhoto} alt={uiText("Youngone company campus")} sx={{width:136,height:58,objectFit:'cover',flexShrink:0}}/><Typography fontWeight={600} sx={{flex:1}}>{uiText("My business travel")}</Typography><Button sx={{mr:1.2}} variant="outlined" onClick={()=>navigate('/my-car-bookings')}>{uiText("My Requests")}</Button></Box>}
-    {admin&&<Box sx={{display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:1,mb:1}}>{tiles.map(t=><Kpi key={t.label} {...t} loading={loading&&!current} value={current?t.value:'—'}/>)}</Box>}
+    {admin&&<Box sx={{display:'grid',gridTemplateColumns:'repeat(5,minmax(0,1fr))',gap:1,mb:1}}>{tiles.map(t=><Kpi key={t.label} {...t} loading={loading&&!current} value={current?t.value:'—'}/>)}</Box>}
     <MainCard sx={{mb:1}}><FilterToolbar actions={<Button size="small" variant="outlined" startIcon={<RestartAltOutlined/>} onClick={()=>setPeriod(monthRange())}>{uiText("This month")}</Button>}>
       <Typography variant="body2" fontWeight={600}>{uiText("Reporting period")}</Typography>
-      <TextField label={uiText("From date")} type="date" size="small" value={from} onChange={e=>setPeriod(p=>({...p,from:e.target.value}))} InputLabelProps={{shrink:true}} error={invalid}/>
-      <TextField label={uiText("To date")} type="date" size="small" value={to} onChange={e=>setPeriod(p=>({...p,to:e.target.value}))} InputLabelProps={{shrink:true}} error={invalid}/>
+      <CompanyDateField label={uiText("From date")} type="date" size="small" value={from} onChange={e=>setPeriod(p=>({...p,from:e.target.value}))} InputLabelProps={{shrink:true}} error={invalid}/>
+      <CompanyDateField label={uiText("To date")} type="date" size="small" value={to} onChange={e=>setPeriod(p=>({...p,to:e.target.value}))} InputLabelProps={{shrink:true}} error={invalid}/>
     </FilterToolbar></MainCard>
     {invalid && <Typography color="error" sx={{mb:1}}>{uiText("From date must not be later than to date.")}</Typography>}
     {!admin&&<Box sx={{display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:1,mb:.75}}>{tiles.map(t=><Kpi key={t.label} {...t} loading={loading&&!current} value={display(t.value)}/>)}</Box>}
@@ -152,15 +154,15 @@ export default function CarDashboardPage() {
         <MainCard content={false}><SectionTitle title={uiText("Needs attention")}/><Box sx={{px:1}}>{[[uiText("Awaiting requester confirmation"),rows.filter(b=>requestDisplayStatus(b)==='AWAITING_USER_CONFIRMATION').length,'/car-assignments?tab=all','#A86612'],[uiText("Expired proposals"),rows.filter(b=>requestDisplayStatus(b)==='PROPOSAL_EXPIRED').length,'/car-assignments?tab=all','#A86612'],[uiText("Overdue trips"),overdue.length,'running','#C0393F']].map(([name,n,path,tone])=><Button key={name} fullWidth onClick={()=>path==='running'?setDashboardTab(3):navigate(path)} sx={{justifyContent:'flex-start',color:'text.primary',gap:1,borderBottom:'1px solid #E7ECF0',py:.55}}><Box sx={{width:7,height:7,borderRadius:'50%',bgcolor:tone,flexShrink:0}}/>{uiText(name)}<Box sx={{flex:1}}/><Typography fontWeight={650} color={tone}>{n}</Typography><ChevronRightOutlined fontSize="small"/></Button>)}</Box></MainCard>
         <MainCard content={false}><SectionTitle title={uiText("Upcoming assigned trips")}/><Box sx={{px:1.5}}>{upcoming.length?upcoming.map(t=><Stack key={t.key} direction="row" justifyContent="space-between" alignItems="center" gap={1} sx={{py:.55,borderBottom:'1px solid #E7ECF0',minWidth:0}}><VehiclePhoto booking={t.anchor} width={60} height={36}/><Box sx={{minWidth:0,flex:1}}><Typography noWrap title={t.anchor.destination} fontWeight={600}>{t.anchor.destination}{t.members.length>1?` · ${uiText("Shared trip")}`:''}</Typography><Typography variant="caption" color="text.secondary">{t.anchor.assignedVehiclePlate} · {t.total}{" " + uiText("pax")}</Typography></Box><Typography variant="caption" sx={{flexShrink:0}}>{dateText(t.window.pickupAt)}</Typography></Stack>):<CarEmpty title="No upcoming assigned trips."/>}</Box></MainCard>
       </Box>}
-      {admin&&<Stack direction="row" flexWrap="wrap" gap={2} sx={{px:1,py:.75,mb:1,bgcolor:'#E7EFF4',borderRadius:'4px',color:'text.primary'}}><Typography variant="body2">{"" + uiText("Trip legs in period:") + " "}<b>{filtered.length}</b></Typography><Typography variant="body2">{"" + uiText("Vehicles used:") + " "}<b>{vehicleRanking.length}</b></Typography><Typography variant="body2">{"" + uiText("Completed requests:") + " "}<b>{completedJourneys(filtered)}</b></Typography></Stack>}
+      {admin&&<Stack direction="row" flexWrap="wrap" gap={2} sx={{px:1,py:.75,mb:1,bgcolor:'#E7EFF4',borderRadius:'4px',color:'text.primary'}}><Typography variant="body2">{"" + uiText("Trip legs in period:") + " "}<b>{filtered.length}</b></Typography><Typography variant="body2">{"" + uiText("Cars used:") + " "}<b>{vehicleRanking.length}</b></Typography><Typography variant="body2">{"" + uiText("Completed requests:") + " "}<b>{completedJourneys(filtered)}</b></Typography></Stack>}
       <Box sx={{display:'grid',gridTemplateColumns:'minmax(0,1.15fr) minmax(0,1fr)',gap:1}}><MainCard content={false}><SectionTitle title={uiText("Leg trend")} subtitle={uiText("Last 14 days of selected period")}/><TrendChart data={trend}/></MainCard><MainCard content={false}><SectionTitle title={uiText("Leg status")}/><StatusDonut segments={segments} total={filtered.length}/></MainCard></Box>
     </Box>}
-    {admin&&dashboardTab===3&&<Box className="desktop-workspace"><Stack direction="row" gap={2} sx={{px:1,py:.5}}><Typography variant="body2">{"" + uiText("Available vehicles now:") + " "}<b>{available??'—'}</b></Typography><Typography variant="body2">{"" + uiText("Running:") + " "}<b>{running.length}</b></Typography><Typography color={overdue.length?'error.main':'text.secondary'} variant="body2">{"" + uiText("Overdue:") + " "}<b>{overdue.length}</b></Typography></Stack><TableContainer className="desktop-data-body"><Table size="small" stickyHeader><TableHead><TableRow>{[uiText("Route"),uiText("Vehicle / Driver"),uiText("Trip start"),uiText("Expected return"),uiText("Status"),uiText("Action")].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{!running.length&&<TableRow><TableCell colSpan={6}>{uiText("No running trips")}</TableCell></TableRow>}{runningPage.rows.map(t=><TableRow key={t.key}><TableCell>{t.anchor.pickupLocation} → {t.anchor.destination}{t.members.length>1?` · ${uiText("Shared")}`:''}</TableCell><TableCell>{t.anchor.assignedVehiclePlate}<Typography display="block" variant="caption">{t.anchor.assignedDriverName}</Typography></TableCell><TableCell>{dateText(t.anchor.startedAt)}{t.anchor.startedAutomatically===true&&<Typography display="block" variant="caption">{uiText("Automatically started")}</Typography>}</TableCell><TableCell>{dateText(t.window.returnAt)}</TableCell><TableCell><Typography color={isOverdue(t)?'error.main':'primary.main'} variant="body2">{isOverdue(t)?uiText("Overdue"):uiText("In progress")}</Typography></TableCell><TableCell>{canEndCarTrip(user)?<Button size="small" variant="contained" color="success" onClick={()=>setEndKey(t.key)}>{uiText("End Trip")}</Button>:<Typography variant="caption">{uiText("Awaiting Admin")}</Typography>}</TableCell></TableRow>)}</TableBody></Table></TableContainer><TablePagination labelRowsPerPage={uiText("Rows per page")} labelDisplayedRows={paginationText} getItemAriaLabel={paginationAria} component="div" count={runningPage.count} page={runningPage.page} rowsPerPage={tripSize} rowsPerPageOptions={PAGE_SIZES} onPageChange={(_,v)=>setTripPage(v)} onRowsPerPageChange={e=>{setTripSize(Number(e.target.value));setTripPage(0);}} showFirstButton showLastButton/></Box>}
+    {admin&&dashboardTab===3&&<Box className="desktop-workspace"><Stack direction="row" gap={2} sx={{px:1,py:.5}}><Typography variant="body2">{"" + uiText("Available cars now:") + " "}<b>{available??'—'}</b></Typography><Typography variant="body2">{"" + uiText("Running:") + " "}<b>{running.length}</b></Typography><Typography color={overdue.length?'error.main':'text.secondary'} variant="body2">{"" + uiText("Overdue:") + " "}<b>{overdue.length}</b></Typography></Stack><TableContainer className="desktop-data-body"><Table size="small" stickyHeader><TableHead><TableRow>{[uiText("Route"),uiText("Car / Driver"),uiText("Trip start"),uiText("Expected return"),uiText("Status"),uiText("Action")].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{!running.length&&<TableRow><TableCell colSpan={6}>{uiText("No running trips")}</TableCell></TableRow>}{runningPage.rows.map(t=><TableRow key={t.key}><TableCell>{t.anchor.pickupLocation} → {t.anchor.destination}{t.members.length>1?` · ${uiText("Shared")}`:''}</TableCell><TableCell>{t.anchor.assignedVehiclePlate}<Typography display="block" variant="caption">{t.anchor.assignedDriverName}</Typography></TableCell><TableCell>{dateText(t.anchor.startedAt)}{t.anchor.startedAutomatically===true&&<Typography display="block" variant="caption">{uiText("Automatically started")}</Typography>}</TableCell><TableCell>{dateText(t.window.returnAt)}</TableCell><TableCell><Typography color={isOverdue(t)?'error.main':'primary.main'} variant="body2">{isOverdue(t)?uiText("Overdue"):uiText("In progress")}</Typography></TableCell><TableCell>{canEndCarTrip(user)?<Button size="small" variant="contained" color="success" onClick={()=>setEndKey(t.key)}>{uiText("End Trip")}</Button>:<Typography variant="caption">{uiText("Awaiting Admin")}</Typography>}</TableCell></TableRow>)}</TableBody></Table></TableContainer><TablePagination labelRowsPerPage={uiText("Rows per page")} labelDisplayedRows={paginationText} getItemAriaLabel={paginationAria} component="div" count={runningPage.count} page={runningPage.page} rowsPerPage={tripSize} rowsPerPageOptions={PAGE_SIZES} onPageChange={(_,v)=>setTripPage(v)} onRowsPerPageChange={e=>{setTripSize(Number(e.target.value));setTripPage(0);}} showFirstButton showLastButton/></Box>}
     {admin&&<EndTripDialog user={user} trip={canEndCarTrip(user)?running.find(t=>t.key===endKey):null} onClose={()=>setEndKey(null)} onCompleted={()=>{setEndKey(null);refresh();}}/>}
-    {!invalid && current && dashboardTab===2 && <Box className="desktop-data-body" sx={{p:1}}><Grid container spacing={2}><Grid item xs={4}><SectionTitle title={uiText("Vehicle usage")}/><RankingChart data={vehicleRanking}/></Grid><Grid item xs={4}><SectionTitle title={uiText("Top drivers")}/><RankingChart data={driverRanking}/></Grid><Grid item xs={4}><SectionTitle title={uiText("Requesters")}/><RankingChart data={requesterRanking}/></Grid></Grid></Box>}
+    {!invalid && current && dashboardTab===2 && <Box className="desktop-data-body" sx={{p:1}}><Grid container spacing={2}><Grid item xs={4}><SectionTitle title={uiText("Car usage")}/><RankingChart data={vehicleRanking}/></Grid><Grid item xs={4}><SectionTitle title={uiText("Top drivers")}/><RankingChart data={driverRanking}/></Grid><Grid item xs={4}><SectionTitle title={uiText("Requesters")}/><RankingChart data={requesterRanking}/></Grid></Grid></Box>}
     {!invalid && current && dashboardTab===1 &&       <MainCard content={false} sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
-        <DataTable rows={tableRows} loading={loading} initialPageSize={5} searchFields={[{key:'route',label:'Route'},{key:'requesterName',label:'Requester'}]} filters={[{key:'vehicle',label:'Vehicle',options:[...new Set(tableRows.map(r=>r.vehicle))]},{key:'status',label:'Status',options:[...new Set(tableRows.map(r=>r.status))].filter(Boolean)}]} columns={[
-          {key:'route',label:'Route'},{key:'requesterName',label:'Requester'},{key:'vehicle',label:'Vehicle'},{key:'driver',label:'Driver'},{key:'pickupAt',label:'Pickup',render:row=>dateText(showPickup(row))},{key:'status',label:'Status',render:row=><CarStatus status={requestDisplayStatus(row)}/>}
+        <DataTable rows={tableRows} loading={loading} initialPageSize={5} searchFields={[{key:'route',label:'Route'},{key:'requesterName',label:'Requester'}]} filters={[{key:'vehicle',label:'Car',options:[...new Set(tableRows.map(r=>r.vehicle))]},{key:'status',label:'Status',options:[...new Set(tableRows.map(r=>r.status))].filter(Boolean)}]} columns={[
+          {key:'route',label:'Route'},{key:'requesterName',label:'Requester'},{key:'vehicle',label:'Car'},{key:'driver',label:'Driver'},{key:'pickupAt',label:'Pickup',render:row=>dateText(showPickup(row))},{key:'status',label:'Status',render:row=><CarStatus status={requestDisplayStatus(row)}/>}
         ]}/>
       </MainCard>}
   </Box>;
