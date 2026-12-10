@@ -125,6 +125,23 @@ export const sharedGroupAllowed = rows => rows.length<=1 || rows.every(allowsSha
 export const protectedGroupWindow = rows => rows.length>1 ? rows.find(fixedRecurringWindow) : undefined;
 export const preservesSharedWindow = (rows,pickupAt,returnAt) => rows.length<=1 || rows.filter(fixedRecurringWindow).every(b=>sameWindow(b,{pickupAt,returnAt}));
 const compatibleRecurringWindows = rows => {const fixed=rows.filter(fixedRecurringWindow);return fixed.every(b=>sameWindow(b,fixed[0]));};
+// Keep the candidate check consistent with the server's traveller identity policy.
+const identityText = value => typeof value==='string' ? value.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase() : '';
+const traveller = (row,legacyOwner='') => ({id:identityText(row.employeeId),email:identityText(row.email),name:identityText(row.fullName),department:identityText(row.department),legacyOwner:identityText(legacyOwner)});
+const travellers = b => b.passengerDetails?.length ? b.passengerDetails.filter(Boolean).map(p=>traveller(p)) : [traveller({fullName:b.requesterName,email:b.requesterEmail,department:b.department},b.requesterId)];
+const both = (a,b) => Boolean(a&&b);
+const equalIdentity = (a,b) => both(a,b)&&a===b;
+const sameTraveller = (a,b) => {
+  if(both(a.legacyOwner,b.legacyOwner))return equalIdentity(a.legacyOwner,b.legacyOwner);
+  if(equalIdentity(a.id,b.id)||equalIdentity(a.email,b.email))return true;
+  if(both(a.id,b.id)||both(a.email,b.email))return false;
+  return equalIdentity(a.name,b.name)&&(!both(a.department,b.department)||equalIdentity(a.department,b.department));
+};
+export const duplicatePassengers = rows => {const all=rows.flatMap(travellers);return all.some((p,i)=>all.slice(0,i).some(q=>sameTraveller(p,q)));};
+const passengerScheduleConflict = (members,window,active) => {
+  const ids=new Set(members.map(b=>b.id)),people=members.flatMap(travellers);
+  return duplicatePassengers(members)||active.some(b=>!ids.has(b.id)&&['ASSIGNED','IN_PROGRESS'].includes(b.status)&&companyInstant(b.pickupAt)<companyInstant(window.returnAt)&&companyInstant(window.pickupAt)<companyInstant(b.returnAt)&&travellers(b).some(q=>people.some(p=>sameTraveller(p,q))));
+};
 export const sameGroupingRoute = rows => sameTripRoute(rows) && sameGroupingDay(rows) && sharedGroupAllowed(rows) && compatibleRecurringWindows(rows);
 export const groupPeers = (booking,ready) => ready.filter(b=>b.id!==booking.id && sameGroupingRoute([booking,b]));
 export const joinWindow = (members,target,departureAt,returnAt,now=Date.now()) => {
@@ -158,9 +175,10 @@ export const matchingTrips = (incoming,trips,vehicles,drivers,active,now=Date.no
       const fits=Boolean(v?.active&&d?.active&&consistent&&!locked&&!capacityError(total,v.seats));
       const resourceChecks=[resourceAvailability(remaining,window,t.anchor.vehicleId,'vehicleId',t.key,now),resourceAvailability(remaining,window,t.anchor.driverId,'driverId',t.key,now)];
       const scheduleConflict=resourceChecks.some(check=>check.blocked);
+      const passengerConflict=passengerScheduleConflict([...t.members,...incoming],window,active);
       const resourceBlockReason=resourceChecks.find(check=>check.blocked)?.reason;
       const awaitingEnd=resourceAwaitingEnd(remaining,t.anchor.vehicleId,'vehicleId',t.key,now)||resourceAwaitingEnd(remaining,t.anchor.driverId,'driverId',t.key,now);
-      return {trip:t,vehicle:v,total,fits:fits&&!scheduleConflict,scheduleConflict,awaitingEnd,resourceBlockReason};})
+      return {trip:t,vehicle:v,total,fits:fits&&!scheduleConflict&&!passengerConflict,scheduleConflict,passengerConflict,awaitingEnd,resourceBlockReason};})
     .sort((a,b)=>Number(b.fits)-Number(a.fits)||Number(a.scheduleConflict)-Number(b.scheduleConflict)||Math.abs(companyInstant(a.trip.window.pickupAt)-companyInstant(incoming[0].pickupAt))-Math.abs(companyInstant(b.trip.window.pickupAt)-companyInstant(incoming[0].pickupAt)));
 };
 

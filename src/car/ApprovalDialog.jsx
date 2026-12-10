@@ -6,6 +6,28 @@ import { CheckCircleOutlineRounded, HighlightOffRounded } from '@mui/icons-mater
 import { t as uiText, useLanguage } from '../i18n/language';
 import { carApi, Message } from './CarShared';
 import { canReviewBooking, isAdminOverride } from './approvalPermissions';
+import { createApprovalGuard } from './singleClickApproval.js';
+
+// Invoked only from the user's explicit Approve click, never on mount/link review.
+export function useSingleClickApproval({user,onCompleted,submitDecision}) {
+  const guard=useRef(null);
+  if(!guard.current)guard.current=createApprovalGuard();
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const keyFor=booking=>JSON.stringify([user?.id,booking.id,booking.version??null]);
+  const blocked=booking=>Boolean(booking&&guard.current.blocked(keyFor(booking)));
+  async function approve(booking){
+    if(!canReviewBooking(booking,user)||blocked(booking))return;
+    await guard.current.run(keyFor(booking),async()=>{
+      const payload={version:booking.version??null};
+      if(submitDecision)await submitDecision(payload);
+      else await carApi.patch(`/car-bookings/${encodeURIComponent(booking.id)}/approve`,payload);
+    },()=>{setBusy(true);setError('');},e=>setError(e.message),
+    ()=>onCompleted('Request approved. Admin Team has been notified.'))
+      .catch(e=>setError(e.message||'Unable to refresh data.')).finally(()=>setBusy(false));
+  }
+  return {approve,busy,error,blocked,clearError:()=>setError('')};
+}
 
 export function ApprovalActions({booking, user, onDecision, disabled=false}) {
   useLanguage();
@@ -25,31 +47,30 @@ export default function ApprovalDialog({decision,user,onClose,onCompleted,submit
   const [error,setError]=useState('');
   const lock=useRef(false);
   const {booking,action}=decision;
-  const rejecting=action==='reject';
-  const permitted=canReviewBooking(booking,user) && ['approve','reject'].includes(action);
-  const valid=permitted && (!rejecting || (reason.trim().length>0 && reason.trim().length<=500));
+  const permitted=canReviewBooking(booking,user) && action==='reject';
+  const valid=permitted && reason.trim().length>0 && reason.trim().length<=500;
   async function submit(){
     if(!valid || lock.current)return;
     lock.current=true;setBusy(true);setError('');
     try {
-      const payload={version:booking.version??null,...(rejecting?{reason:reason.trim()}:{})};
+      const payload={version:booking.version??null,reason:reason.trim()};
       if(submitDecision)await submitDecision(payload);
       else await carApi.patch(`/car-bookings/${encodeURIComponent(booking.id)}/${action}`,payload);
     } catch(e){setError(e.message);lock.current=false;setBusy(false);return;}
     // Decision has been persisted. Do not retry it if a subsequent refresh fails.
-    onCompleted(rejecting?'Request rejected. Requester has been notified.':'Request approved. Admin Team has been notified.');
+    onCompleted('Request rejected. Requester has been notified.');
   }
   return <Dialog open onClose={()=>!lock.current&&onClose()} fullWidth maxWidth="md">
-    <DialogTitle sx={{fontWeight:650}}>{uiText(rejecting?'Reject car request':'Approve car request')}</DialogTitle>
+    <DialogTitle sx={{fontWeight:650}}>{uiText('Reject car request')}</DialogTitle>
     <DialogContent dividers>
       <Message error={error}/>
       <ApprovalRequestSummary booking={booking}/>
       {isAdminOverride(booking,user)&&<Chip color="warning" size="small" label={uiText('On behalf of manager')} sx={{my:1}}/>}
-      {rejecting?<TextField required fullWidth autoFocus multiline minRows={2} maxRows={4} sx={{mt:1.5}} disabled={busy} inputProps={{maxLength:500}} label={uiText('Reason for rejection')} value={reason} onChange={e=>setReason(e.target.value)}/>:null}
+      <TextField required fullWidth autoFocus multiline minRows={2} maxRows={4} sx={{mt:1.5}} disabled={busy} inputProps={{maxLength:500}} label={uiText('Reason for rejection')} value={reason} onChange={e=>setReason(e.target.value)}/>
     </DialogContent>
     <DialogActions sx={{p:1.5}}>
       <Button disabled={busy} onClick={onClose}>{uiText('Cancel')}</Button>
-      <Button disabled={busy||!valid} onClick={submit} color={rejecting?'error':'success'} variant="contained">{uiText(busy?'Saving...':rejecting?'Reject & notify':'Approve & notify')}</Button>
+      <Button disabled={busy||!valid} onClick={submit} color="error" variant="contained">{uiText(busy?'Saving...':'Reject & notify')}</Button>
     </DialogActions>
   </Dialog>;
 }

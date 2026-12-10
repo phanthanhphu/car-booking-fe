@@ -555,6 +555,7 @@
   "Enter a valid manager email.": "Nhập email cấp trên hợp lệ.",
   "Choose different pickup and destination locations.": "Chọn điểm đón và điểm đến khác nhau.",
   "The return date/time must be later than pickup.": "Giờ về phải sau giờ đi.",
+  "A passenger already has a car request overlapping the selected time, or appears more than once. Check the passenger list or choose another time.": "Hành khách đã có yêu cầu đặt xe trùng giờ hoặc xuất hiện nhiều lần. Vui lòng kiểm tra danh sách hành khách hoặc chọn giờ khác.",
   "This requester already has a car request overlapping the selected time. Choose another time.": "Người đăng ký đã có yêu cầu đặt xe trùng khoảng thời gian này. Vui lòng chọn giờ khác.",
   "Overlap checks use a provisional one-hour trip until dispatch confirms the schedule.": "Kiểm tra trùng giờ tạm tính chuyến đi 1 giờ cho đến khi điều phối xác nhận.",
   "Pickup must be in the future.": "Giờ đi phải ở tương lai.",

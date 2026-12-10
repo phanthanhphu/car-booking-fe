@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {duplicatePassengers,matchingTrips,groupTrips} from '../carTripUtils.js';
+const row=(id,fullName,email='')=>({employeeId:id,fullName,email,department:'IT'});
+const now=+new Date('2026-12-01T08:00:00+07:00');
+const common={requesterId:'A',pickupLocation:'Office',destination:'HCM',pickupAt:'2026-12-07T07:30:00',returnAt:'2026-12-07T11:00:00',passengers:1};
+const target={...common,id:'b',status:'ASSIGNED',vehicleId:'v',driverId:'d',passengerDetails:[row('B','B')]};
+const source={...common,id:'c',status:'APPROVED',passengerDetails:[row('C','C')]};
+const fits=(s,t)=>matchingTrips([s],groupTrips([t]),[{id:'v',active:true,seats:4}],[{id:'d',active:true}],[t],now)[0].fits;
+assert.equal(fits(source,target),true);
+assert.equal(fits({...source,requesterId:'D',passengerDetails:[row('b','Other')]},target),false);
+assert.equal(duplicatePassengers([target,{...source,passengerDetails:[row('C','B')]}]),false);
+assert.equal(duplicatePassengers([{...target,passengerDetails:[row('','B')]},{...source,passengerDetails:[row('',' b ')]}]),true);
+assert.equal(duplicatePassengers([{...target,passengerDetails:[row('B','B','x@company.com')]},{...source,passengerDetails:[row('','Different name','X@COMPANY.COM')]}]),true);
+assert.equal(duplicatePassengers([{...target,passengerDetails:undefined},{...source,passengerDetails:undefined}]),true);
+console.log('Passenger schedule checks passed');
