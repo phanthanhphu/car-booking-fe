@@ -1,10 +1,11 @@
+import RouteDisplay from './RouteDisplay';
 import { t as uiText, useLanguage } from '../i18n/language';
 import { Avatar, Box, Chip, Stack, Typography } from '@mui/material';
 import { MyLocationOutlined, LocationOnOutlined, ArrowForwardOutlined, PeopleAltOutlined } from '@mui/icons-material';
 export function CompactRoute({pickup,destination,status}) {
   useLanguage();
 
- return <Stack direction="row" alignItems="center" gap={1} sx={{minWidth:0,py:1,mb:1,borderBottom:'1px solid',borderColor:'divider'}}><MyLocationOutlined color="primary" fontSize="small"/><Typography variant="body2" fontWeight={650} sx={{overflowWrap:'anywhere',minWidth:0}}>{pickup||'—'}</Typography><ArrowForwardOutlined fontSize="small" color="action"/><LocationOnOutlined color="success" fontSize="small"/><Typography variant="body2" fontWeight={650} sx={{overflowWrap:'anywhere',minWidth:0}}>{destination||'—'}</Typography><Box sx={{flex:1}}/>{status}</Stack>;
+ return <Stack direction="row" alignItems="flex-start" gap={1} sx={{minWidth:0,py:1,mb:1,borderBottom:'1px solid',borderColor:'divider'}}><Box sx={{flex:1,minWidth:0}}><RouteDisplay pickup={pickup} destination={destination} horizontal/></Box>{status&&<Box sx={{flexShrink:0,maxWidth:'35%'}}>{status}</Box>}</Stack>;
 }
 export function RequestSummary({booking,children}) {
   useLanguage();

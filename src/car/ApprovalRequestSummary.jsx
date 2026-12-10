@@ -1,3 +1,4 @@
+import { LocationDisplay } from './RouteDisplay';
 import { Avatar, Box, Chip, Divider, Stack, Typography } from '@mui/material';
 import { ArrowDownward, PeopleAltOutlined, MyLocationOutlined, LocationOnOutlined } from '@mui/icons-material';
 import { t as uiText, tr, useLanguage } from '../i18n/language';
@@ -13,9 +14,9 @@ const dateValue = value => value ? dateText(value) : null;
 function LegCard({leg}) {
   return <Box sx={{border:'1px solid',borderColor:'divider',borderRadius:'4px',p:1.5,minWidth:0}}>
     <Typography variant="subtitle2" fontWeight={650} color={leg.title==='Return leg'?'success.main':'primary.main'} sx={{mb:1}}>{uiText(leg.title)}</Typography>
-    <Stack direction="row" gap={.75} alignItems="flex-start"><MyLocationOutlined color="primary" fontSize="small"/><Typography variant="body2" fontWeight={600} sx={{overflowWrap:'anywhere'}}>{leg.from}</Typography></Stack>
+    <Stack direction="row" gap={.75} alignItems="flex-start"><MyLocationOutlined color="primary" fontSize="small"/><LocationDisplay value={leg.from}/></Stack>
     <ArrowDownward fontSize="small" color="action" sx={{ml:.1,my:.5}}/>
-    <Stack direction="row" gap={.75} alignItems="flex-start"><LocationOnOutlined color="success" fontSize="small"/><Typography variant="body2" fontWeight={600} sx={{overflowWrap:'anywhere'}}>{leg.to}</Typography></Stack>
+    <Stack direction="row" gap={.75} alignItems="flex-start"><LocationOnOutlined color="success" fontSize="small"/><LocationDisplay value={leg.to}/></Stack>
     <Divider sx={{my:1}}/>
     {leg.selfReturn ? <Typography variant="body2" fontWeight={600}>{uiText('Self-arranged return')}</Typography> : <>
       <Typography variant="caption" color="text.secondary">{uiText(leg.preferredOnly?'Preferred return pickup':'Departure time')}</Typography>

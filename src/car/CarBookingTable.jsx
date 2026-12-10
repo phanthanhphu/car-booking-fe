@@ -1,3 +1,4 @@
+import RouteDisplay from './RouteDisplay';
 import CompanyDateField from '../components/CompanyDateField';
 import { approvalOutcome, approvalOutcomeTime, approvalHistoryLabels, filterApprovalHistory } from './approvalHistory.js';
 import ApprovalRequestSummary from './ApprovalRequestSummary';
@@ -53,7 +54,7 @@ export function HistoryButton({ bookingId, compact = false }) {
         <Stack spacing={0}>{events.map((x, i) => <Box key={x.id || i} sx={{ py: .8, pl: 2, ml: 1, borderLeft: '2px solid #DFE8F3', position: 'relative', '&:before': { content: '""', position: 'absolute', left: -5, top: 20, width: 8, height: 8, borderRadius: '50%', bgcolor: '#4583C7' } }}>
           <Typography sx={{ fontWeight: 650, fontSize: '.84rem' }}>{uiText(x.action)}</Typography>
           <Typography sx={{ fontSize: '.8125rem', color: 'text.secondary', mb: .35 }}>{dateText(x.createdAt)} · {x.actorName || 'System'}</Typography>
-          {auditDisplay(x.details) && <Typography sx={{ fontSize: '.79rem', overflowWrap: 'anywhere' }}>{uiText(auditDisplay(x.details))}</Typography>}
+          {auditDisplay(x.details) && <Typography sx={{ fontSize: '.79rem', overflowWrap: 'anywhere', whiteSpace:'pre-wrap' }}>{uiText(auditDisplay(x.details)).replace(/;\s*(After:)/g,";\n$1")}</Typography>}
         </Box>)}</Stack>
         {!events.length && !error && !loading && <CarEmpty title={uiText("No activity recorded")} description={uiText("Activity will appear here when the request is updated.")} />}
       </DialogContent>
@@ -133,7 +134,7 @@ export default function CarBookingTable({ countLegs = false, rows = [], actions 
     <Box className="desktop-data-body">{loading ? <Box role="status" aria-label={uiText("Loading car requests")} sx={{p:1}}>{Array.from({length:5},(_,i)=><Skeleton key={i} variant="rectangular" height={34} sx={{mb:.75,borderRadius:"4px"}}/>)}</Box> : !current.length ? <CarEmpty title={rows.length ? uiText("No matching requests") : emptyTitle} description={rows.length ? uiText("Try clearing the search text or status filter.") : uiText("Requests will appear here when they are created.")}/> : mobile ? (
       <Stack spacing={1}>{current.map((b) => <Box key={b.id} sx={{ p: .75, border: '1px solid #E5EBF3', borderRadius: '4px', bgcolor: '#fff', minWidth: 0 }}>
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1} sx={{ mb: .5 }}>
-          <Box sx={{ minWidth: 0, flex: 1 }}><Typography sx={{ fontSize: '.86rem', color: '#1E3A52', fontWeight: 650, overflowWrap: 'anywhere' }}>{b.pickupLocation} → {b.destination}</Typography><Typography variant="caption" display="block">{uiText(approvalView?approvalTripType(b):journeyLegLabel(b))}</Typography>{!approvalView&&<Typography sx={{ fontSize: '.8125rem', color: 'text.secondary', mt: .2 }}>{b.passengers || 1}{" " + uiText("passengers")}</Typography>}{approvalView&&b.purpose&&<Typography variant="caption" display="block">{b.purpose}</Typography>}</Box>
+          <Box sx={{ minWidth: 0, flex: 1 }}><RouteDisplay pickup={b.pickupLocation} destination={b.destination} compact/><Typography variant="caption" display="block">{uiText(approvalView?approvalTripType(b):journeyLegLabel(b))}</Typography>{!approvalView&&<Typography sx={{ fontSize: '.8125rem', color: 'text.secondary', mt: .2 }}>{b.passengers || 1}{" " + uiText("passengers")}</Typography>}{approvalView&&b.purpose&&<Typography variant="caption" display="block">{b.purpose}</Typography>}</Box>
           {displayStatus(b)}
         </Stack>
         <Grid container spacing={1.15} sx={{ mb: 1.1 }}>
@@ -160,7 +161,7 @@ export default function CarBookingTable({ countLegs = false, rows = [], actions 
             <TableCell align="right" sx={{ width: approvalView?'17%':showRequester ? '15%' : '20%' }}>{uiText("Actions")}</TableCell>
           </TableRow></TableHead>
           <TableBody>{current.map((b) => <TableRow key={b.id} hover>
-            <TableCell><Typography sx={{ color: '#1E3A52', fontWeight: 650, fontSize: '.8125rem', overflowWrap: 'anywhere', lineHeight: 1.35 }}>{b.pickupLocation} → {b.destination}</Typography>{!approvalView&&<Typography variant="caption" display="block">{uiText(journeyLegLabel(b))}</Typography>}<Typography title={b.purpose} sx={{ color: '#5C6B7A', fontSize: '.8125rem', mt: .35, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 1, overflow: 'hidden' }}>{b.purpose}</Typography></TableCell>
+            <TableCell><RouteDisplay pickup={b.pickupLocation} destination={b.destination} compact/>{!approvalView&&<Typography variant="caption" display="block">{uiText(journeyLegLabel(b))}</Typography>}<Typography title={b.purpose} sx={{ color: '#5C6B7A', fontSize: '.8125rem', mt: .35, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 1, overflow: 'hidden' }}>{b.purpose}</Typography></TableCell>
             {showRequester && <TableCell><Typography sx={{ overflowWrap: 'anywhere', fontWeight: 650, fontSize: '.75rem' }}>{b.requesterName || '—'}</Typography>{showManager&&<Typography variant="caption" sx={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} title={b.managerApprovalExempt?uiText("Not required"):b.managerEmail}>{b.managerApprovalExempt?uiText("Not required"):b.managerEmail}</Typography>}</TableCell>}
             {approvalView&&<TableCell><Typography variant="body2" sx={{fontWeight:600,fontSize:".8125rem"}}>{uiText(approvalTripType(b))}</Typography></TableCell>}
             <TableCell><Typography sx={{ fontSize: '.8125rem', fontWeight: 650 }}>{dateText(showPickup(b))}</Typography>{(!approvalView||showArrival(b))&&<Typography sx={{ fontSize: '.8125rem', color: 'text.secondary', mt: .25 }}>{"" + uiText("to") + " "}{dateText(showArrival(b))}</Typography>}</TableCell>
