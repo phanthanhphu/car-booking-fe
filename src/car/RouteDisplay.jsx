@@ -8,6 +8,29 @@ export function LocationDisplay({value,compact=false}) {
     {address&&<Typography component="span" sx={{display:'block',fontSize:compact?'.69rem':'.75rem',fontWeight:400,lineHeight:1.35,color:'text.secondary',mt:.15}}>{address}</Typography>}
   </Box>;
 }
+// Dense table cells: separate names and addresses without stacking two full locations.
+// Keep the complete address available via the native title and the details dialog.
+export function TableRoute({pickup,destination}) {
+  const point=(value,Icon,color)=>{
+    const {name,address}=splitLocation(value);
+    return <Box component="span" sx={{display:'grid',gridTemplateColumns:'14px minmax(0,1fr)',columnGap:.55,alignItems:'start',minWidth:0}}>
+      <Icon sx={{fontSize:14,color,mt:.18}}/>
+      <Box component="span" sx={{display:'block',minWidth:0}} title={address?`${name} — ${address}`:name}>
+        <Typography component="span" sx={{display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:2,overflow:'hidden',overflowWrap:'anywhere',fontWeight:650,fontSize:'.8125rem',lineHeight:1.3,color:'text.primary'}}>{name}</Typography>
+        {address&&<Typography component="span" sx={{display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:2,overflow:'hidden',overflowWrap:'anywhere',fontWeight:400,fontSize:'.72rem',lineHeight:1.35,color:'text.secondary',mt:.15}}>{address}</Typography>}
+      </Box>
+    </Box>;
+  };
+  return <Box component="span" sx={{display:'grid',gridTemplateColumns:'minmax(0,1fr) 16px minmax(0,1fr)',gap:.5,alignItems:'start',width:'100%',minWidth:0,textAlign:'left'}}>
+    {point(pickup,MyLocationOutlined,'primary.main')}
+    <ArrowForwardOutlined sx={{fontSize:15,color:'text.secondary',mt:.1,justifySelf:'center'}}/>
+    {point(destination,LocationOnOutlined,'success.main')}
+  </Box>;
+}
+export function TableRouteMeta({leg,purpose}) {
+  const value=[leg,purpose].filter(Boolean).join(' · ');
+  return value?<Typography component="div" title={value} sx={{fontSize:'.72rem',fontWeight:400,color:'text.secondary',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',mt:.35,lineHeight:1.3}}>{value}</Typography>:null;
+}
 export default function RouteDisplay({pickup,destination,compact=false,horizontal=false}) {
   const icon={fontSize:16,flexShrink:0,mt:.2};
   return <Stack component="span" direction={horizontal?{xs:'column',sm:'row'}:'column'} gap={.4} sx={{minWidth:0,textAlign:'left',width:'100%'}}>

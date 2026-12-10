@@ -1,3 +1,4 @@
+import EmptyTable from "../components/EmptyTable";
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import { canRemovePassenger } from "./passengerRemoval.js";
 import { Box, IconButton, Tooltip, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
@@ -26,7 +27,7 @@ export default function PassengerList({bookings,user,onRemove,disabled=false}) {
                 <TableCell align="center" sx={{whiteSpace:"nowrap"}}>{j+1}</TableCell><TableCell>{display(p?.fullName)}</TableCell><TableCell>{display(p?.department)}</TableCell><TableCell>{display(p?.email)}</TableCell>{removable&&<TableCell align="center"><Tooltip title={tr("Remove passenger","Xóa hành khách")}><span><IconButton size="small" color="error" disabled={disabled} aria-label={`${tr("Remove passenger","Xóa hành khách")} ${j+1}: ${p.fullName}`} onClick={()=>onRemove(b,j)}><DeleteOutline fontSize="small"/></IconButton></span></Tooltip></TableCell>}
               </TableRow>)}</TableBody>
             </Table>
-          </TableContainer>:<Typography variant="caption" color="text.secondary">{uiText('Passenger details not recorded')}{b.passengers!=null?` (${b.passengers})`:''}</Typography>}
+          </TableContainer>:<EmptyTable headers={[uiText('No.'),uiText('Full name'),uiText('Department'),tr('Email','Email'),...(removable?[tr('Remove','Xóa')]:[])]} message={`${uiText('Passenger details not recorded')}${b.passengers!=null?` (${b.passengers})`:''}`}/>}
       </Box>;})}
     </Stack>
   </Box>;

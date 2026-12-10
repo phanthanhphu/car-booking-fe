@@ -1,3 +1,4 @@
+import { EmptyTableRow } from "./EmptyTable";
 import { t as uiText, roleLabel, useLanguage, paginationText, paginationAria } from '../i18n/language';
 import { useMemo, useState } from 'react';
 import {
@@ -40,7 +41,10 @@ export default function DataTable({
   initialPageSize = 10,
   toolbarRight,
   dense = true,
-  loading = false
+  loading = false,
+  tableMinWidth,
+  emptyMessage,
+  fixedLayout = false
 }) {
   useLanguage();
 
@@ -126,7 +130,7 @@ export default function DataTable({
     setPage(0);
   };
 
-  const hasSearchToolbar = effectiveSearchFields.length || effectiveFilters.length || toolbarRight;
+  const hasSearchToolbar = Boolean(effectiveSearchFields.length || effectiveFilters.length || toolbarRight);
 
   return (
     <Box className="desktop-data-table">
@@ -165,7 +169,7 @@ export default function DataTable({
       )}
 
       <TableContainer className="desktop-data-body" sx={{ overflow: 'auto' }}>
-        <Table stickyHeader size={dense ? 'small' : 'medium'} sx={{ minWidth: Math.max(560,columns.length*105), borderCollapse: 'separate', borderSpacing: 0 }}>
+        <Table stickyHeader size={dense ? 'small' : 'medium'} sx={{ minWidth: tableMinWidth || Math.max(560,columns.length*105), tableLayout: fixedLayout ? 'fixed' : 'auto', borderCollapse: 'separate', borderSpacing: 0 }}>
           <TableHead>
             <TableRow>
               <TableCell align="center" sx={{ width: 44, whiteSpace: 'nowrap', borderBottom: '1px solid #D7E1EB !important', py: .6, fontWeight: 650 }}>{uiText("No.")}</TableCell>
@@ -175,6 +179,7 @@ export default function DataTable({
                   align={column.align || 'left'}
                   sortDirection={sortKey===column.key?sortDirection:false}
                   sx={{
+                    width: column.width,
                     whiteSpace: 'nowrap',
                     cursor: column.sortable === false || column.key === 'actions' ? 'default' : 'pointer',
                     userSelect: 'none',
@@ -198,7 +203,7 @@ export default function DataTable({
                   <TableCell
                     key={column.key}
                     align={column.align || 'left'}
-                    sx={{ borderBottom: '1px solid #E2E9F0 !important', py: .65 }}
+                    sx={{ borderBottom: '1px solid #E2E9F0 !important', py: .65, ...column.cellSx }}
                   >
                     {column.render ? column.render(row) : row[column.key]}
                   </TableCell>
@@ -207,13 +212,7 @@ export default function DataTable({
             ))}
             {loading && Array.from({length:Math.min(rowsPerPage,5)},(_,i)=><TableRow key={`loading-${i}`} aria-hidden="true">{Array.from({length:columns.length+1},(_,j)=><TableCell key={j}><Skeleton variant="text" width={j===0?24:'75%'} animation="wave"/></TableCell>)}</TableRow>)}
             {loading && <TableRow><TableCell colSpan={columns.length+1}><Typography role="status" color="text.secondary" variant="body2">{uiText("Loading records…")}</Typography></TableCell></TableRow>}
-            {!loading && !visibleRows.length && (
-              <TableRow>
-                <TableCell colSpan={columns.length + 1} sx={{ borderBottom: '1px solid #E2E9F0 !important' }}>
-                  <Box sx={{ py: 2, textAlign: 'center' }}><Typography color="text.secondary" sx={{ fontSize: '.76rem' }}>{rows.length ? uiText("No matching records for the selected filters.") : uiText("No records yet.")}</Typography></Box>
-                </TableCell>
-              </TableRow>
-            )}
+            {!loading && !visibleRows.length && <EmptyTableRow colSpan={columns.length + 1} message={rows.length ? uiText("No matching records for the selected filters.") : emptyMessage || uiText("No records yet.")}/>}
           </TableBody>
         </Table>
       </TableContainer>

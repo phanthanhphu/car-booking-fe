@@ -1,3 +1,5 @@
+import { MoreActions, TableActions } from './TableControls';
+import { canDeleteRequest } from './deletePermissions';
 import { canEditCarRequest } from './approvalPermissions.js';
 import NewCarRequestPage from './NewCarRequestPage';
 import EditOutlined from '@mui/icons-material/EditOutlined';
@@ -63,10 +65,10 @@ export default function ManagerApprovalsPage() {
     {linkLoading&&<Box role="status" sx={{p:1}}>{uiText("Loading...")}</Box>}
     <Tabs value={tab} onChange={(_,v)=>setTab(v)} sx={{flexShrink:0}}><Tab label={`${uiText("Pending")} (${pending.length})`}/><Tab label={`${uiText("Approval history")} (${rows.length-pending.length})`}/></Tabs>
     {tab===0&&<CarPanel sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
-      <CarBookingTable approvalView hideStatusFilter handleDeepLink={false} rows={pending} showRequester showManager loading={loading} emptyTitle={uiText("No approvals waiting")} actions={b=><Stack direction="row" flexWrap="wrap" justifyContent="flex-end" gap={.25}><ApprovalActions booking={b} user={user} disabled={Boolean(decision||deleting)||approval.blocked(b)} onDecision={decide}/>{deleteAction(b)}</Stack>}/>
+      <CarBookingTable approvalView hideStatusFilter handleDeepLink={false} rows={pending} showRequester showManager loading={loading} emptyTitle={uiText("No approvals waiting")} actions={b=><TableActions><ApprovalActions booking={b} user={user} disabled={Boolean(decision||deleting)||approval.blocked(b)} onDecision={decide}/><MoreActions items={[canDeleteRequest(b,user)&&{label:uiText('Delete request'),danger:true,disabled:Boolean(decision||deleting||approval.busy),onClick:()=>setDeleting(b)}]}/></TableActions>}/>
     </CarPanel>}
     {tab===1&&<CarPanel sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
-      <CarBookingTable approvalView approvalHistory handleDeepLink={false} rows={rows.filter((r) => r.status !== 'PENDING_APPROVAL')} showRequester showManager loading={loading} emptyTitle={uiText("No previous decisions")} actions={b=><Stack direction="row" justifyContent="flex-end">{editAction(b)}{deleteAction(b)}</Stack>}/>
+      <CarBookingTable approvalView approvalHistory handleDeepLink={false} rows={rows.filter((r) => r.status !== 'PENDING_APPROVAL')} showRequester showManager loading={loading} emptyTitle={uiText("No previous decisions")} actions={b=><TableActions>{editAction(b)}<MoreActions items={[canDeleteRequest(b,user)&&{label:uiText('Delete request'),danger:true,disabled:Boolean(decision||deleting||approval.busy),onClick:()=>setDeleting(b)}]}/></TableActions>}/>
     </CarPanel>}
     {editing&&<NewCarRequestPage key={editing.id} editing={editing} onClose={()=>setEditing(null)} onSubmitted={()=>{setEditing(null);completed("Request updated successfully.");}}/>}
     {deleting&&<DeleteRequestDialog booking={deleting} user={user} onClose={()=>setDeleting(null)} onCompleted={()=>{setDeleting(null);setSuccess("Request deleted successfully.");void refresh();}}/>}

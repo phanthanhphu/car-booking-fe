@@ -1,16 +1,16 @@
-import RouteDisplay from './RouteDisplay';
+import { PurposeCell, MoreActions, TableActions } from './TableControls';
+import { TableRoute, TableRouteMeta } from './RouteDisplay';
 import { companyInstant } from '../utils/date.js';
 import PassengerList from "./PassengerList";
 import { canEditCarRequest } from './approvalPermissions.js';
 import { auditDisplay } from './auditDisplay.js';
 import NewCarRequestPage from './NewCarRequestPage';
 import EditOutlined from '@mui/icons-material/EditOutlined';
-import { tr, t as uiText, useLanguage, paginationText, paginationAria } from '../i18n/language';
+import { tr, t as uiText, useLanguage } from '../i18n/language';
 import VehiclePhoto from './VehiclePhoto';
-import { Tabs, Tab, TablePagination } from '@mui/material';
+import { Tabs, Tab } from '@mui/material';
 import { proposalExpired, requestDisplayStatus, journeyLegLabel, journeyTypeLabel, showPickup, showArrival, isReturnLeg } from './carTripUtils';
 import { CompactRoute, DetailGrid } from './CompactDetails';
-import { PAGE_SIZES, paginate } from './pagination';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, Tooltip, Typography } from '@mui/material';
@@ -103,46 +103,56 @@ export default function MyCarBookingsPage() {
     finally { submitLock.current = false; setBusy(false); }
   }
   const [tripTab,setTripTab]=useState(0);
-  const [upPage,setUpPage]=useState(0), [upSize,setUpSize]=useState(10);
-  const upcomingPage=paginate(upcoming,upPage,upSize);
-  const actionIcons = (row) => <Stack direction="row" justifyContent="flex-end" spacing={.1}>
+  const actionIcons = (row) => <TableActions>
     <Tooltip title={uiText("View")}><IconButton aria-label={uiText("View request")} size="small" onClick={() => setViewId(row.id)}><VisibilityOutlined sx={{ fontSize: 17 }}/></IconButton></Tooltip>
     {!readOnly && canEditCarRequest(row,user) && <Tooltip title={uiText("Edit request")}><IconButton aria-label={uiText("Edit request")} size="small" disabled={busy} onClick={()=>setEditing(row)}><EditOutlined sx={{fontSize:17}}/></IconButton></Tooltip>}
     {!readOnly && hasProposal(row) && <>
       <Tooltip title={uiText("Accept proposed time")}><IconButton aria-label={uiText("Accept proposed time")} size="small" color="success" onClick={() => openAction(row, 'accept-proposal')}><CheckOutlined sx={{ fontSize: 17 }}/></IconButton></Tooltip>
       <Tooltip title={uiText("Decline proposed time")}><IconButton aria-label={uiText("Decline proposed time")} size="small" color="warning" onClick={() => openAction(row, 'decline-proposal')}><CloseOutlined sx={{ fontSize: 17 }}/></IconButton></Tooltip>
     </>}
-    {!readOnly && !isReturnLeg(row) && futureStatus.includes(row.status) && <Tooltip title={uiText("Cancel")}><IconButton aria-label={uiText("Cancel request")} size="small" color="warning" onClick={() => openAction(row, 'cancel')}><CancelOutlined sx={{ fontSize: 17 }}/></IconButton></Tooltip>}
-  </Stack>;
+    <MoreActions items={[!readOnly&&!isReturnLeg(row)&&futureStatus.includes(row.status)&&{label:uiText('Cancel request'),danger:true,onClick:()=>openAction(row,'cancel')} ]}/>
+  </TableActions>;
   return <Box className="desktop-workspace">
     <PageHeader title={readOnly?uiText("My Car Requests (read-only)"):uiText("My Car Requests")} subtitle={readOnly ? uiText("Your car request history (read-only)") : uiText("Complete list of your car booking requests")} actions={<Stack direction="row" spacing={1}><ReloadButton onClick={()=>{void refresh();void sharedLoad.refresh();}} loading={loading||refreshing||sharedLoad.loading||sharedLoad.refreshing}/>{!readOnly && canCreateBooking && <Button variant="contained" size="small" startIcon={<AddOutlined/>} onClick={() => navigate('/car-calendar?new=1')}>{uiText("New Request")}</Button>}</Stack>}/>
     <Message error={error} success={success}/>
     <Tabs value={tripTab} onChange={(_,v)=>setTripTab(v)} sx={{flexShrink:0}}><Tab label={uiText("All Legs")}/><Tab label={`${uiText("Upcoming")} (${upcoming.length})`}/><Tab label={`${tr("Shared Trips","Chuyến đi chung")} (${sharedData.length})`}/></Tabs>
-    {tripTab===1&&<Box className="desktop-workspace"><Box className="desktop-data-body">{!loading&&upcoming.length>0&&<Box sx={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:1,alignContent:'start'}}>{upcomingPage.rows.map(r=><Box key={r.id} sx={{bgcolor:'background.paper',border:'1px solid',borderColor:'divider',borderRadius:'4px',p:1,minWidth:0}}><Stack direction="row" alignItems="center" justifyContent="space-between" gap={.5}><CarStatus status={r.status}/><Typography variant="caption">{r.passengers}{" " + uiText("pax")}</Typography></Stack><Box sx={{mt:.5}}><RouteDisplay pickup={r.pickupLocation} destination={r.destination} compact/></Box><Typography variant="caption" component="div" noWrap>{formatDateTime(r.pickupAt)}</Typography><Stack direction="row" alignItems="center" gap={.5}>{r.vehicleId&&<VehiclePhoto booking={r} width={62} height={38}/>}<Typography variant="caption" color="text.secondary" noWrap sx={{flex:1,minWidth:0}} title={`${r.vehicle} · ${r.driver}`}>{r.vehicle} · {r.driver}</Typography><Button size="small" onClick={()=>setViewId(r.id)}>{uiText("Details")}</Button></Stack></Box>)}</Box>}{!loading&&upcoming.length===0&&<Typography sx={{p:1}}>{uiText("No upcoming trips.")}</Typography>}</Box><TablePagination labelRowsPerPage={uiText("Rows per page")} labelDisplayedRows={paginationText} getItemAriaLabel={paginationAria} component="div" count={upcomingPage.count} page={upcomingPage.page} rowsPerPage={upSize} rowsPerPageOptions={PAGE_SIZES} onPageChange={(_,v)=>setUpPage(v)} onRowsPerPageChange={e=>{setUpSize(Number(e.target.value));setUpPage(0);}} showFirstButton showLastButton disabled={loading}/></Box>}
+    {tripTab===1&&<MainCard content={false} sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
+      <DataTable rows={upcoming} loading={loading} searchable={false} emptyMessage={uiText('No upcoming trips.')} tableMinWidth={1280} fixedLayout columns={[
+        {key:'route',label:'Route',width:340,render:r=><Box><TableRoute pickup={r.pickupLocation} destination={r.destination}/><TableRouteMeta leg={uiText(journeyLegLabel(r))}/></Box>},
+        {key:'purpose',label:'Reason / Purpose',width:155,render:r=><PurposeCell value={r.purpose}/>},
+        {key:'pickupAt',label:'Pickup Time',width:140,render:r=>formatDateTime(showPickup(r))},
+        {key:'returnAt',label:'Estimated arrival',width:140,render:r=>formatDateTime(showArrival(r))},
+        {key:'vehicle',label:'Car / Driver',width:175,render:r=><Stack direction="row" alignItems="center" gap={.5}>{r.vehicleId&&<VehiclePhoto booking={r} width={54} height={34}/>}<Box sx={{minWidth:0}}><Typography variant="body2">{r.vehicle}</Typography><Typography variant="caption" color="text.secondary">{r.driver}</Typography></Box></Stack>},
+        {key:'passengers',label:'People',width:75,align:'center'},
+        {key:'status',label:'Status',width:140,render:r=><CarStatus status={requestDisplayStatus(r)}/>},
+        {key:'actions',label:'Actions',width:100,sortable:false,render:r=><Button size="small" onClick={()=>setViewId(r.id)}>{uiText('Details')}</Button>}
+      ]}/>
+    </MainCard>}
     {tripTab===0&&<MainCard content={false} sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
-      <DataTable loading={loading} rows={data}
+      <DataTable loading={loading} rows={data} tableMinWidth={1640} fixedLayout
         searchFields={[{ key: 'route', label: 'Route' }, { key: 'purpose', label: 'Purpose' }]}
         filters={[{ key: 'displayStatus', label: 'Statuses', options: statusOptions, width: 175 }, { key: 'vehicleFilter', label: 'Cars', options: vehicleOptions, width: 175 }]}
         columns={[
-          { key: 'route', label: 'Route', render: (row) => <Box sx={{ minWidth: 155, maxWidth: 275, overflowWrap: 'anywhere' }}><Button variant="text" size="small" onClick={() => setViewId(row.id)} sx={{ p: 0, textAlign: 'left', justifyContent: 'flex-start', textTransform: 'none', fontWeight: 700 }}><RouteDisplay pickup={row.pickupLocation} destination={row.destination} compact/></Button><Typography variant="caption" display="block">{uiText(journeyLegLabel(row))}</Typography><Typography sx={{ fontSize: '.7rem', color: '#5C6B7A', mt: .2, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 1, overflow: 'hidden' }}>{row.purpose}</Typography></Box> },
-          { key: 'vehicle', label: 'Car' },
-          { key: 'driver', label: 'Driver' },
-          { key: 'pickupAt', label: 'Pickup Time', render: (row) => formatDateTime(showPickup(row)) },
-          { key: 'returnAt', label: 'Estimated arrival', render: (row) => formatDateTime(showArrival(row)) },
-          { key: 'passengers', label: 'People', align: 'center' },
-          { key: 'createdAt', label: 'Requested At', render: (row) => formatDateTime(row.createdAt) },
-          { key: 'status', label: 'Status', render: (row) => <CarStatus status={requestDisplayStatus(row)}/> },
-          { key: 'actions', label: 'Actions', sortable: false, align: 'right', render: actionIcons }
+          { key: 'route', label: 'Route', width: '25%', render: (row) => <Box sx={{minWidth:0}}><Button variant="text" size="small" onClick={() => setViewId(row.id)} sx={{ p: 0, width:'100%', minWidth:0, textAlign:'left', justifyContent:'flex-start', textTransform:'none' }}><TableRoute pickup={row.pickupLocation} destination={row.destination}/></Button><TableRouteMeta leg={uiText(journeyLegLabel(row))} /></Box> },
+          {key:"purpose",label:"Reason / Purpose",width:165,render:row=><PurposeCell value={row.purpose}/>},
+          { key: 'vehicle', label: 'Car', width:'8%', cellSx:{overflowWrap:'anywhere'} },
+          { key: 'driver', label: 'Driver', width:'8%', cellSx:{overflowWrap:'anywhere'} },
+          { key: 'pickupAt', label: 'Pickup Time', width:125, cellSx:{whiteSpace:'nowrap'}, render: (row) => formatDateTime(showPickup(row)) },
+          { key: 'returnAt', label: 'Estimated arrival', width:145, cellSx:{whiteSpace:'nowrap'}, render: (row) => formatDateTime(showArrival(row)) },
+          { key: 'passengers', label: 'People', width:76, align: 'center' },
+          { key: 'createdAt', label: 'Requested At', width:125, cellSx:{whiteSpace:'nowrap'}, render: (row) => formatDateTime(row.createdAt) },
+          { key: 'status', label: 'Status', width:146, render: (row) => <CarStatus status={requestDisplayStatus(row)}/> },
+          { key: 'actions', label: 'Actions', width:230, sortable: false, align: 'right', render: actionIcons }
         ]}/>
     </MainCard>}
     {tripTab===2&&<MainCard content={false} sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
       <Alert severity="info">{tr('Trips booked by another employee that include your email. You can view the trip but cannot change it.','Chuyến xe do nhân viên khác đặt có email của bạn. Bạn chỉ được xem, không được thay đổi.')}</Alert>
       <Message error={sharedLoad.error}/>
-      <DataTable loading={sharedLoad.loading} rows={sharedData} searchFields={[{key:'route',label:'Route'},{key:'requesterName',label:'Requester'}]} columns={[
-        {key:'route',label:'Route',render:r=><Button size="small" onClick={()=>setViewId(r.id)} sx={{textTransform:'none',textAlign:'left'}}><RouteDisplay pickup={r.pickupLocation} destination={r.destination} compact/></Button>},
-        {key:'requesterName',label:'Requester'},{key:'pickupAt',label:'Pickup Time',render:r=>formatDateTime(showPickup(r))},{key:'returnAt',label:'Estimated arrival',render:r=>formatDateTime(showArrival(r))},
+      <DataTable loading={sharedLoad.loading} rows={sharedData} tableMinWidth={1480} fixedLayout searchFields={[{key:'route',label:'Route'},{key:'requesterName',label:'Requester'}]} columns={[
+        {key:'route',label:'Route',width:'27%',render:r=><Button size="small" onClick={()=>setViewId(r.id)} sx={{p:0,width:'100%',minWidth:0,textTransform:'none',textAlign:'left',justifyContent:'flex-start'}}><TableRoute pickup={r.pickupLocation} destination={r.destination}/></Button>},
+        {key:'purpose',label:'Reason / Purpose',width:165,render:r=><PurposeCell value={r.purpose}/>},{key:'requesterName',label:'Requester'},{key:'pickupAt',label:'Pickup Time',render:r=>formatDateTime(showPickup(r))},{key:'returnAt',label:'Estimated arrival',render:r=>formatDateTime(showArrival(r))},
         {key:'vehicle',label:'Car'},{key:'driver',label:'Driver'},{key:'status',label:'Status',render:r=><CarStatus status={requestDisplayStatus(r)}/>},
-        {key:'actions',label:'Actions',sortable:false,render:r=><Button size="small" onClick={()=>setViewId(r.id)}>{uiText('View')}</Button>}
+        {key:'actions',label:'Actions',width:100,sortable:false,render:r=><Button size="small" onClick={()=>setViewId(r.id)}>{uiText('View')}</Button>}
       ]}/>
     </MainCard>}
     <Dialog open={Boolean(view)} onClose={() => setViewId(null)} fullWidth maxWidth="md">
