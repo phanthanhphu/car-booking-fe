@@ -22,7 +22,7 @@ export default function CalendarEvent({ event, color, onOpen }) {
       style={{ top, height: Math.max(2,height), left:`calc(${lane*100/lanes}% + 2px)`, width:`calc(${100/lanes}% - 4px)`, '--event-color':color }}
       aria-label={`${uiText("View trip")}: ${detail.join("; ")}`} onClick={()=>onOpen(b)}>
       {density !== 'marker' && <>
-        <span className="calendar-event-time">{b.mine?"★ ":""}{time}{density === 'single' ? ` · ${locationName(b.destination)}` : ''}</span>
+        <span className="calendar-event-time">{time}{density === 'single' ? ` · ${locationName(b.destination)}` : ''}</span>
         {density !== 'single' && <span className="calendar-event-destination">{locationName(b.destination)}</span>}
         {density === 'full' && <span className="calendar-event-meta">{b.assignedVehiclePlate || b.requesterName || '—'}</span>}
         {(density === 'full' || density === 'medium') && <span className="calendar-event-status">{status}</span>}
