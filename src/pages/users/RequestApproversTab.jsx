@@ -7,7 +7,7 @@ import DataTable from '../../components/DataTable';
 import {tr,t as uiText,useLanguage} from '../../i18n/language';
 import {request} from '../../routes/globalApi';
 import {useRealtimeRefresh} from '../../car/useRealtimeRefresh';
-import {accountMap,approvalAccountStatus,canAssignApprover} from './approverAccounts';
+import {accountMap,approvalAccountStatus,canAssignApprover,canRevokeApprover} from './approverAccounts';
 const base='/api/admin/users/approvers';
 const pendingPath='/api/car-bookings/admin/pending-without-approver';
 const label=e=>`${e.fullName||e.email} — ${e.email}${e.designation?' · '+e.designation:''}`;
@@ -18,10 +18,10 @@ export default function RequestApproversTab(){
   const [selected,setSelected]=useState([]);
   const seq=useRef(0),lock=useRef(false);
   const maxSelection=2000;
-  async function load(){const n=++seq.current;setLoading(true);try{const [a,b,c,users]=await Promise.all([request(base),request('/api/admin/users/employees'),request(pendingPath),request('/api/admin/users')]);if(![a,b,c,users].every(Array.isArray))throw new Error(tr('Invalid response','Dữ liệu không hợp lệ'));if(n===seq.current){setRows(a);setEmployees(b);setPending(c);setAccounts(accountMap(users));const valid=new Set(a.map(e=>e.email));setSelected(old=>old.filter(email=>valid.has(email)));setError('');}}catch(e){if(n===seq.current)setError(e.message);}finally{if(n===seq.current)setLoading(false);}}
+  async function load(){const n=++seq.current;setLoading(true);try{const [a,b,c,users]=await Promise.all([request(base),request('/api/admin/users/employees'),request(pendingPath),request('/api/admin/users')]);if(![a,b,c,users].every(Array.isArray))throw new Error(tr('Invalid response','Dữ liệu không hợp lệ'));if(n===seq.current){setRows(a);setEmployees(b);setPending(c);setAccounts(accountMap(users));const valid=new Set(a.filter(e=>canRevokeApprover(e,b)).map(e=>e.email));setSelected(old=>old.filter(email=>valid.has(email)));setError('');}}catch(e){if(n===seq.current)setError(e.message);}finally{if(n===seq.current)setLoading(false);}}
   useEffect(()=>{void load();return()=>{seq.current++;};},[]);
   useRealtimeRefresh(load,{pause:busy||Boolean(dialog),types:['USER_CHANGED','CAR_BOOKING_CHANGED','CAR_APPROVAL_CHANGED']});
-  function open(type,row){setChosen([]);setTarget(null);setError('');setDialog({type,row,removeRows:type==='remove'?(row?[row]:rows.filter(r=>selected.includes(r.email))):[]});}
+  function open(type,row){setChosen([]);setTarget(null);setError('');setDialog({type,row,removeRows:type==='remove'?(row?[row]:rows.filter(r=>selected.includes(r.email)&&canRevokeApprover(r,employees))):[]});}
   function toggleSelection(email,checked){setSelected(old=>checked?(old.includes(email)||old.length>=maxSelection?old:[...old,email]):old.filter(x=>x!==email));}
   async function submit(){if(lock.current||!dialog)return;const {type,row}=dialog;lock.current=true;setBusy(true);setError('');try{
     if(type==='reassign'){if(!target)return;await request(`/api/car-bookings/${encodeURIComponent(row.id)}/reassign-approver`,{method:'PATCH',body:JSON.stringify({email:target.email,version:row.version??null})});}
@@ -29,7 +29,7 @@ export default function RequestApproversTab(){
     setDialog(null);await load();
   }catch(e){setError(e.message);}finally{lock.current=false;setBusy(false);}}
   const fields=[['fullName','Full name','Họ và tên'],['email','Email','Email'],['designation','Designation','Chức vụ'],['company','Company','Công ty'],['department','Department','Phòng ban']];
-  const columns=[{key:'select',label:tr('Select','Chọn'),sortable:false,align:'center',render:r=><Checkbox size="small" checked={selected.includes(r.email)} disabled={busy||loading||(!selected.includes(r.email)&&selected.length>=maxSelection)} onChange={(_,checked)=>toggleSelection(r.email,checked)} inputProps={{'aria-label':tr('Select ','Chọn ')+label(r)}}/>},...fields.map(([key,en,vi])=>({key,label:tr(en,vi),render:r=>r[key]||'—'})),{key:'actions',label:tr('Actions','Thao tác'),sortable:false,align:'right',render:r=><Button color="error" size="small" disabled={busy||loading} onClick={()=>open('remove',r)}>{tr('Remove','Thu hồi')}</Button>}];
+  const columns=[{key:'select',label:tr('Select','Chọn'),sortable:false,align:'center',render:r=><Checkbox size="small" checked={selected.includes(r.email)} disabled={busy||loading||!canRevokeApprover(r,employees)||(!selected.includes(r.email)&&selected.length>=maxSelection)} onChange={(_,checked)=>toggleSelection(r.email,checked)} inputProps={{'aria-label':tr('Select ','Chọn ')+label(r)}}/>},...fields.map(([key,en,vi])=>({key,label:tr(en,vi),render:r=>r[key]||'—'})),{key:'actions',label:tr('Actions','Thao tác'),sortable:false,align:'right',render:r=>canRevokeApprover(r,employees)?<Button color="error" size="small" disabled={busy||loading} onClick={()=>open('remove',r)}>{tr('Remove','Thu hồi')}</Button>:<Typography variant="caption" color="text.secondary">{tr('Change role in User Management','Đổi quyền tại quản lý tài khoản')}</Typography>}];
   const pendingColumns=[{key:'requesterName',label:tr('Requester','Người yêu cầu')},{key:'destination',label:tr('Destination','Điểm đến'),render:r=><LocationDisplay value={r.destination} compact/>},{key:'pickupAt',label:tr('Departure','Giờ đi')},{key:'managerEmail',label:tr('Previous approver','Người phê duyệt cũ')},{key:'actions',label:tr('Actions','Thao tác'),sortable:false,render:r=><Button size="small" variant="outlined" disabled={busy} onClick={()=>open('reassign',r)}>{tr('Reassign','Chuyển người duyệt')}</Button>}];
   return <Box sx={{display:'flex',flexDirection:'column',flex:1,minHeight:0,minWidth:0}}>
     <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap" sx={{p:1.5}}>

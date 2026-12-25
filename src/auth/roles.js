@@ -9,5 +9,5 @@ export const canManageUsers = (user) => hasRole(user, ROLES.ADMIN);
 export const canCreateBooking = user => hasRole(user, ...CAR_REQUESTER_ROLES);
 export const canEndCarTrip = user => canManageCars(user);
 export const canManageCars = user => hasRole(user, ...CAR_MANAGEMENT_ROLES);
-export const canReviewCars = user => canManageCars(user) || (hasRole(user, ROLES.USER, ROLES.ROOM_MANAGER) && user.requestApprover === true);
+export const canReviewCars = user => hasRole(user, ROLES.ADMIN, ROLES.CAR_MANAGER) || (hasRole(user, ROLES.USER, ROLES.ROOM_MANAGER) && user.requestApprover === true);
 export const isReadOnlyViewer = (user) => hasRole(user, ROLES.VIEWER);

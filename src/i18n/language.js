@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import vi from './vi.json';
+import { roleDisplayLabel } from '../constants/access.js';
 const KEY = 'car-booking.language';
 function readLanguage() { try { return localStorage.getItem(KEY) === 'vi' ? 'vi' : 'en'; } catch { return 'en'; } }
 let language = readLanguage();
@@ -36,4 +37,4 @@ export function tr(en, vn) { return language === 'vi' ? vn : en; }
 export function locale() { return language === 'vi' ? 'vi-VN' : 'en-GB'; }
 export function paginationText({from,to,count}) { return `${from}–${to} ${tr('of','trên')} ${count === -1 ? `${tr('more than','hơn')} ${to}` : count}`; }
 export function paginationAria(type) { return ({first:tr('Go to first page','Trang đầu'),last:tr('Go to last page','Trang cuối'),next:tr('Go to next page','Trang tiếp theo'),previous:tr('Go to previous page','Trang trước')})[type] || type; }
-export function roleLabel(role) { return language === 'vi' ? ({ADMIN:'Quản trị viên',CAR_MANAGER:'Quản lý điều phối xe',ROOM_MANAGER:'Cấp trên',MANAGER:'Cấp trên',USER:'Nhân viên',VIEWER:'Chỉ xem'})[role] || role : role === 'ROOM_MANAGER' ? 'MANAGER' : role === 'CAR_MANAGER' ? 'Car Booking Manager' : role; }
+export function roleLabel(role) { return roleDisplayLabel(role, language); }

@@ -1,3 +1,4 @@
+import { dispatchDisplayStatus } from './carTripUtils.js';
 import { dateKey } from '../utils/date.js';
 // CarBooking timestamps are LocalDateTime (company wall-clock time), not UTC.
 export const USAGE_STATUSES = ['ASSIGNED', 'IN_PROGRESS', 'COMPLETED'];
@@ -5,6 +6,8 @@ export const DASHBOARD_STATUSES = [
   ['PENDING_APPROVAL', 'Pending approval', '#A86612'],
   ['APPROVED', 'Awaiting assignment', '#7296AD'],
   ['PENDING_ASSIGNMENT', 'Pending assignment', '#B7791F'],
+  ['DISPATCH_DRAFT', 'Draft', '#64748B'],
+  ['PENDING_DISPATCH_APPROVAL', 'Pending dispatch approval', '#A86612'],
   ['ASSIGNED', 'Assigned', '#5F8F6B'],
   ['IN_PROGRESS', 'In progress', '#2E5B7A'],
   ['COMPLETED', 'Completed', '#237A50'],
@@ -35,9 +38,9 @@ export function rankRows(rows, identity, name) {
   }
   return [...counts.values()].sort((a,b) => b.count - a.count || a.label.localeCompare(b.label));
 }
-export function summarize(rows) {
-  const usage = rows.filter(row => USAGE_STATUSES.includes(row.status));
-  const counts = rows.reduce((acc, row) => { acc[row.status] = (acc[row.status] || 0) + 1; return acc; }, Object.create(null));
+export function summarize(rows,internal=false) {
+  const usage = rows.filter(row => USAGE_STATUSES.includes(row.status)&&!row.dispatchApprovalPending&&!row.dispatchDraft);
+  const counts = rows.reduce((acc, row) => { const status=dispatchDisplayStatus(row,internal);acc[status] = (acc[status] || 0) + 1; return acc; }, Object.create(null));
   const vehicleRanking = rankRows(usage, r => r.vehicleId || r.assignedVehiclePlate, r => [r.assignedVehiclePlate, r.assignedVehicleName].filter(Boolean).join(' — '));
   const driverRanking = rankRows(usage, r => r.driverId || r.assignedDriverName, r => r.assignedDriverName);
   const requesterRanking = rankRows(rows, r => r.requesterId || r.requesterEmail || r.requesterName, r => r.requesterName || r.requesterEmail);

@@ -5,7 +5,7 @@ import { DATA_EVENT, relevant, resourceEvents } from './realtime.js';
 
 // Initial skeleton only. Keep last successful data through polling and network
 // failures; discard it when the endpoint/filter or authenticated session changes.
-export function useStableLoad(key, loader, { initial = null, pollMs = 30000, enabled = true, pause = false, tick = false } = {}) {
+export function useStableLoad(key, loader, { initial = null, pollMs = 15000, enabled = true, pause = false, tick = false } = {}) {
   const token = authStorage.getToken();
   const scope = JSON.stringify([token, key]);
   const [snapshot, setSnapshot] = useState(null);
@@ -42,7 +42,7 @@ export function useStableLoad(key, loader, { initial = null, pollMs = 30000, ena
     controller.current = queue;
     queue.refresh();
     const timer = pollMs > 0 ? window.setInterval(() => {
-      if (!document.hidden && !pauseRef.current) queue.refresh(true);
+      if (!document.hidden && !pauseRef.current) queue.refresh(true,true);
     }, pollMs) : null;
     const onEdit = event => { if (!relevant(event,resourceEvents(key))) return; if (pauseRef.current) pending.current=true; else void queue.refresh(true,true); };
     window.addEventListener(DATA_EVENT, onEdit);

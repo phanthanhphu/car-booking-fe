@@ -10,7 +10,7 @@ export function mutationType(path, method='GET') {
   if (/\/(preview|review|connection-test)(\/|$)/.test(p) || p.startsWith('/api/auth/')) return null;
   if (p.startsWith('/api/car-bookings')) return 'CAR_BOOKING_CHANGED';
   if (p.startsWith('/api/car-resources')) return 'CAR_RESOURCE_CHANGED';
-  if (p.startsWith('/api/car-locations')) return 'CAR_LOCATION_CHANGED';
+  if ((p.startsWith('/api/car-locations') || p.startsWith('/api/car-location-suggestions'))) return 'CAR_LOCATION_CHANGED';
   if (p.startsWith('/api/car-schedules')) return 'CAR_SCHEDULE_CHANGED';
   if (p.startsWith('/api/admin/users')) return 'USER_CHANGED';
   if (p.startsWith('/api/notifications')) return 'NOTIFICATION_CHANGED';
@@ -28,7 +28,7 @@ export function relevant(event, types) {
 }
 export const BOOKING_EVENTS = ['CAR_BOOKING_CHANGED','CAR_REQUEST_EDITED','CAR_ASSIGNMENT_WITHDRAWN','CAR_APPROVAL_CHANGED','CAR_SCHEDULE_CHANGED','CAR_RESOURCE_CHANGED','CAR_LOCATION_CHANGED','USER_CHANGED'];
 export function resourceEvents(key) {
-  if (key.startsWith('/car-locations')) return ['CAR_LOCATION_CHANGED'];
+  if ((key.startsWith('/car-locations') || key.startsWith('/car-location-suggestions'))) return ['CAR_LOCATION_CHANGED'];
   if (key.startsWith('/car-resources') || key.startsWith('directory:') || key === 'assignment-resources') return ['CAR_RESOURCE_CHANGED','CAR_BOOKING_CHANGED','CAR_REQUEST_EDITED','CAR_ASSIGNMENT_WITHDRAWN','CAR_APPROVAL_CHANGED','CAR_SCHEDULE_CHANGED'];
   if (key.startsWith('/admin/mail')) return ['MAIL_CONFIG_CHANGED','MAIL_OUTBOX_CHANGED'];
   return BOOKING_EVENTS;

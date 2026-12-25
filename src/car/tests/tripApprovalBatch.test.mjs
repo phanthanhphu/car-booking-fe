@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {groupTrips,matchingTrips,joinSourceAllowed,planRoute,validRouteOrder} from '../carTripUtils.js';
+const now=Date.parse('2026-12-01T08:00:00+07:00');
+const common={pickupLocation:'Office',pickupLocationId:'office',destination:'HCM',destinationId:'hcm',pickupAt:'2026-12-07T09:00:00',returnAt:'2026-12-07T13:00:00',passengers:1};
+const a={...common,id:'a',tripId:'t',status:'ASSIGNED',vehicleId:'v',driverId:'d',dispatchApprovalPending:true,dispatchDraft:true};
+const nine=Array.from({length:9},(_,i)=>({...common,id:'b'+i,requesterId:'u'+i,status:'APPROVED'}));
+const cars=[{id:'v',active:true,seats:10}],drivers=[{id:'d',active:true}];
+const match=(target,incoming=nine,v=cars)=>matchingTrips(incoming,groupTrips([target]),v,drivers,[target],now).filter(x=>x.fits);
+assert.equal(match(a)[0].total,10);
+assert.equal(match(a,nine,[{...cars[0],seats:9}]).length,0);
+assert.equal(match({...a,dispatchDraft:false}).length,0);
+assert.equal(match({...a,dispatchDraft:undefined}).length,0); // old submitted rows
+assert.equal(match({...a,dispatchApprovalPending:false,dispatchDraft:false})[0].total,10);
+assert.equal(match({...a,status:'IN_PROGRESS'}).length,0);
+assert.equal(joinSourceAllowed([a],[a]),true);
+assert.equal(joinSourceAllowed([{...a,dispatchDraft:false}],[{...a,dispatchDraft:false}]),false);
+const other={...nine[0],destination:'Dong Nai',destinationId:'dn'};
+assert.equal(match(a,[other]).length,1);
+assert.equal(validRouteOrder([a,other],['id:office','id:hcm','id:dn']),true);
+assert.equal(planRoute([a,{...other,pickupLocation:'HCM',pickupLocationId:'hcm',destination:'Office',destinationId:'office'}]),null);
+const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
+const manager=read('ManagerApprovalsPage.jsx'),page=read('DispatchApprovals.jsx'),assign=read('CarAssignmentsPage.jsx');
+assert.match(manager,/dispatch\?<DispatchApprovals\/>:<RequestApprovals\/>/);
+assert.match(page,/versions:selected\.versions/);assert.match(page,/linkedSubmission/);
+assert.match(assign,/prepareDispatchApproval\(t\)/);assert.match(assign,/Save Draft/);assert.match(assign,/recall-dispatch/);
+assert.match(assign,/reviewerId\}/);assert.match(assign,/reviewers\.length===1/);
+console.log('PASS: 10 requests/10 seats, draft merge, submitted/started guard, approved join, mixed route, role-based approval page and single submission wiring.');

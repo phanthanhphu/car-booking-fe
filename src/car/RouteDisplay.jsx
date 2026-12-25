@@ -3,7 +3,7 @@ import { MyLocationOutlined, LocationOnOutlined, ArrowDownward, ArrowForwardOutl
 import { splitLocation } from './locationDisplay.js';
 export function LocationDisplay({value,compact=false}) {
   const {name,address}=splitLocation(value);
-  return <Box component="span" sx={{display:'block',minWidth:0,overflowWrap:'anywhere',textAlign:'left'}}>
+  return <Box component="span" sx={{display:'block',minWidth:0,overflowWrap:'break-word',textAlign:'left'}}>
     <Typography component="span" sx={{display:'block',fontSize:compact?'.78rem':'.875rem',fontWeight:650,lineHeight:1.3}}>{name}</Typography>
     {address&&<Typography component="span" sx={{display:'block',fontSize:compact?'.69rem':'.75rem',fontWeight:400,lineHeight:1.35,color:'text.secondary',mt:.15}}>{address}</Typography>}
   </Box>;
@@ -16,8 +16,8 @@ export function TableRoute({pickup,destination}) {
     return <Box component="span" sx={{display:'grid',gridTemplateColumns:'14px minmax(0,1fr)',columnGap:.55,alignItems:'start',minWidth:0}}>
       <Icon sx={{fontSize:14,color,mt:.18}}/>
       <Box component="span" sx={{display:'block',minWidth:0}} title={address?`${name} — ${address}`:name}>
-        <Typography component="span" sx={{display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:2,overflow:'hidden',overflowWrap:'anywhere',fontWeight:650,fontSize:'.8125rem',lineHeight:1.3,color:'text.primary'}}>{name}</Typography>
-        {address&&<Typography component="span" sx={{display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:2,overflow:'hidden',overflowWrap:'anywhere',fontWeight:400,fontSize:'.72rem',lineHeight:1.35,color:'text.secondary',mt:.15}}>{address}</Typography>}
+        <Typography component="span" sx={{display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:2,overflow:'hidden',overflowWrap:'break-word',fontWeight:650,fontSize:'.8125rem',lineHeight:1.3,color:'text.primary'}}>{name}</Typography>
+        {address&&<Typography component="span" sx={{display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:2,overflow:'hidden',overflowWrap:'break-word',fontWeight:400,fontSize:'.72rem',lineHeight:1.35,color:'text.secondary',mt:.15}}>{address}</Typography>}
       </Box>
     </Box>;
   };

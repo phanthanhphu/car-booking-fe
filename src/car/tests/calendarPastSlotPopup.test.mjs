@@ -18,7 +18,7 @@ assert.match(src, /<Dialog open=\{Boolean\(notice\)\} onClose=\{\(\) => setNotic
 assert.match(src, /<Alert severity="warning" id="calendar-notice-description"[^>]*>\{uiText\(notice\)\}/);
 assert.match(src, /<Button variant="contained" autoFocus onClick=\{\(\) => setNotice\(''\)\}>\{uiText\("Close"\)\}/);
 assert.match(src, /disabled=\{!canCreate\}[^>]*onClick=\{\(\) => openSlot\(time\)\}/);
-assert.match(src, /onOpen=\{b=>setViewId\(b.id\)\}/);
+assert.match(src, /onOpen=\{b=>setViewId\(b.selectionId\|\|b.id\)\}/);
 assert.doesNotMatch(src, /\{notice && <Alert/);
 const vi = JSON.parse(readFileSync(new URL('../../i18n/vi.json', import.meta.url), 'utf8'));
 for (const key of ['Notification','Close','Please select a pickup time in the future.']) assert.ok(vi[key]);

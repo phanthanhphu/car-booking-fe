@@ -28,6 +28,7 @@ import CarEmailTemplates from './CarEmailTemplates';
 const api = Object.fromEntries(['get','put','post','delete'].map(method=>[method,async(path,body)=>({data:await carApi[method](path,body)})]));
 const errorMessage = e => e?.message || 'Unable to complete request.';
 import PageHeader from '../components/PageHeader';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 const BASE = '/admin/mail';
 const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
@@ -73,6 +74,7 @@ export default function CarEmailPage() {
   const outboxView=paginate(outbox,outboxPage,outboxSize);
   const [senderEditor, setSenderEditor] = useState(null);
   const [testDialog, setTestDialog] = useState(false);
+  const [deletingSender, setDeletingSender] = useState(null);
   const [testRecipient, setTestRecipient] = useState('');
   const [testSender, setTestSender] = useState('');
   const [recipientDialog, setRecipientDialog] = useState(null);
@@ -216,18 +218,20 @@ export default function CarEmailPage() {
       {sectionHeader('SMTP sender accounts', 'Mailboxes used to send car booking notifications',
         <Button size="small" startIcon={<AddRounded />} variant="contained" disabled={Boolean(busy)} onClick={() => startEditSender(null)}>{uiText("Add sender")}</Button>)}
       <TableContainer><Table size="small"><TableHead><TableRow>
-        {[uiText("Sender address"), uiText("SMTP gateway"), uiText("Security"), uiText("Status"), uiText("Actions")].map(h => <TableCell key={h} sx={{ fontWeight: 650, color: '#60748A', bgcolor: '#F7F9FC', py: .4 }}>{h}</TableCell>)}
+        <TableCell className="table-row-number" align="center" scope="col">{uiText("No.")}</TableCell>
+        {[uiText("Sender address"), uiText("SMTP gateway"), uiText("Security"), uiText("Status"), uiText("Actions")].map(h => <TableCell key={h} className={h===uiText("Status")?"table-status-column":undefined} sx={{ fontWeight: 650, color: '#60748A', bgcolor: '#F7F9FC', py: .4, ...(h===uiText('Actions')||h===uiText('Status')?{width:'1%',whiteSpace:'nowrap'}:{}) }}>{h}</TableCell>)}
       </TableRow></TableHead><TableBody>
-        {senders.length === 0 ? <TableRow><TableCell colSpan={5} sx={{ py: 3, textAlign: 'center', color: '#8190A0' }}>{uiText("No SMTP sender configured.")}</TableCell></TableRow> :
-          senders.map(s => <TableRow key={s.id} hover>
+        {senders.length === 0 ? <TableRow><TableCell colSpan={6} sx={{ py: 3, textAlign: 'center', color: '#8190A0' }}>{uiText("No SMTP sender configured.")}</TableCell></TableRow> :
+          senders.map((s,index) => <TableRow key={s.id} hover>
+            <TableCell className="table-row-number" align="center">{index + 1}</TableCell>
             <TableCell><Typography fontWeight={650} fontSize=".78rem">{s.email}</Typography><Typography sx={{ ...muted, fontSize: '.7rem' }}>{s.displayName}{s.defaultSender ? uiText(" · Default sender") : ''}</Typography></TableCell>
             <TableCell sx={{ fontSize: '.76rem' }}>{s.smtpHost}:{s.smtpPort}</TableCell>
             <TableCell><Chip label={s.smtpSecurity} size="small" variant="outlined" /></TableCell>
-            <TableCell><Chip label={s.enabled && s.hasPassword ? uiText("Ready") : uiText("Disabled")} color={s.enabled && s.hasPassword ? 'success' : 'default'} size="small" /></TableCell>
+            <TableCell className="table-status-column"><Chip label={s.enabled && s.hasPassword ? uiText("Ready") : uiText("Disabled")} color={s.enabled && s.hasPassword ? 'success' : 'default'} size="small" /></TableCell>
             <TableCell><Stack direction="row" gap={.5} alignItems="center">
               <Tooltip title={uiText("Edit")}><IconButton size="small" onClick={() => startEditSender(s)}><EditOutlined fontSize="small" /></IconButton></Tooltip>
               {!s.defaultSender && <Button size="small" onClick={() => execute('default', () => api.put(`${BASE}/default-sender`, { senderId: s.id }), 'Default sender changed')} disabled={Boolean(busy) || !s.enabled}>{uiText("Set default")}</Button>}
-              {!s.defaultSender && <Tooltip title={uiText("Delete sender")}><IconButton size="small" color="error" disabled={Boolean(busy)} onClick={() => { if (window.confirm(`Delete sender ${s.email}?`)) execute('delete', () => api.delete(`${BASE}/senders/${s.id}`), 'Sender deleted'); }}><DeleteOutlineRounded fontSize="small" /></IconButton></Tooltip>}
+              {!s.defaultSender && <Tooltip title={uiText("Delete sender")}><IconButton size="small" color="error" disabled={Boolean(busy)} onClick={() => setDeletingSender(s)}><DeleteOutlineRounded fontSize="small" /></IconButton></Tooltip>}
             </Stack></TableCell>
           </TableRow>)}
       </TableBody></Table></TableContainer>
@@ -268,13 +272,15 @@ export default function CarEmailPage() {
       </Stack>
 
       <TableContainer className="desktop-data-body"><Table stickyHeader size="small"><TableHead><TableRow>
+        <TableCell className="table-row-number" align="center" scope="col">{uiText("No.")}</TableCell>
         <TableCell sx={{ fontWeight: 650, bgcolor: '#F7F9FC' }}>{uiText("Email address")}</TableCell>
         <TableCell sx={{ fontWeight: 650, bgcolor: '#F7F9FC' }}>{uiText("Name / Department")}</TableCell>
         <TableCell align="center" sx={{ fontWeight: 650, bgcolor: '#F7F9FC' }}><Tooltip title={uiText("Enabled recipients do not need manager approval for their own car requests. Save the list to apply changes.")}><Box component="span" tabIndex={0}>{uiText("Mail / approval exemption")}</Box></Tooltip></TableCell>
-        <TableCell align="center" sx={{ fontWeight: 650, bgcolor: '#F7F9FC' }}>{uiText("Action")}</TableCell>
+        <TableCell align="center" sx={{ fontWeight: 650, bgcolor: '#F7F9FC', width:'1%',whiteSpace:'nowrap' }}>{uiText("Action")}</TableCell>
       </TableRow></TableHead><TableBody>
-        {recipients.length === 0 ? <TableRow><TableCell colSpan={4} align="center" sx={{ py: 5, color: '#8190A0' }}>{uiText("No recipients")}</TableCell></TableRow> :
+        {recipients.length === 0 ? <TableRow><TableCell colSpan={5} align="center" sx={{ py: 5, color: '#8190A0' }}>{uiText("No recipients")}</TableCell></TableRow> :
           recipients.map((r, idx) => <TableRow key={r.email} hover>
+            <TableCell className="table-row-number" align="center">{idx + 1}</TableCell>
             <TableCell><Typography fontSize=".8rem" fontWeight={700}>{r.email}</Typography></TableCell>
             <TableCell><Typography fontSize=".76rem" color="text.secondary">{r.name || '—'}</Typography></TableCell>
             <TableCell align="center"><Switch size="small" checked={Boolean(r.enabled)} disabled={Boolean(busy)} onChange={(_, v) => setRecipients(list => list.map((x, i) => i === idx ? { ...x, enabled: v } : x))} /></TableCell>
@@ -288,11 +294,13 @@ export default function CarEmailPage() {
     {tab === 2 && <Paper className="desktop-workspace" sx={panelSx}>
       {sectionHeader('Notification rules', 'Choose which car dispatch events also notify extra Admin recipients')}
       <TableContainer className="desktop-data-body"><Table stickyHeader><TableHead><TableRow>
+        <TableCell className="table-row-number" align="center" scope="col">{uiText("No.")}</TableCell>
         <TableCell sx={{ fontWeight: 650, bgcolor: '#F7F9FC' }}>{uiText("Booking event")}</TableCell>
         <TableCell align="center" sx={{ fontWeight: 650, bgcolor: '#F7F9FC' }}>{uiText("Registered Admins / Car Booking Managers")}</TableCell>
         <TableCell align="center" sx={{ fontWeight: 650, bgcolor: '#F7F9FC' }}>{uiText("Additional recipients")}</TableCell>
       </TableRow></TableHead><TableBody>
-        {EVENT_INFO.map(e => <TableRow key={e.id}>
+        {EVENT_INFO.map((e,index) => <TableRow key={e.id}>
+          <TableCell className="table-row-number" align="center">{index + 1}</TableCell>
           <TableCell><Typography fontWeight={700} fontSize=".8rem">{uiText(e.label)}</Typography><CarHelp text={e.subtitle}/></TableCell>
           <TableCell align="center"><Chip size="small" icon={<CheckCircleOutlineRounded />} color="success" variant="outlined" label={uiText("Always")} /></TableCell>
           <TableCell align="center"><Switch checked={Boolean(rules[e.id])} onChange={(_, v) => setRules(prev => ({ ...prev, [e.id]: v }))} /></TableCell>
@@ -313,15 +321,17 @@ export default function CarEmailPage() {
           <Button startIcon={<OutboxOutlined />} size="small" variant="contained" disabled={!status?.enabled || Boolean(busy)} onClick={() => execute('process', () => api.post(`${BASE}/outbox/process`), 'Delivery worker processed queued messages')}>{uiText("Process queue")}</Button>
         </Stack>)}
       <TableContainer className="desktop-data-body"><Table stickyHeader size="small"><TableHead><TableRow>
-        {[uiText("Created at"), uiText("Event"), uiText("Recipient"), uiText("Subject"), uiText("Status"), uiText("Attempts"), uiText("Action")].map(h => <TableCell sx={{ fontWeight: 650, bgcolor: '#F7F9FC' }} key={h}>{h}</TableCell>)}
+        <TableCell className="table-row-number" align="center" scope="col">{uiText("No.")}</TableCell>
+        {[uiText("Created at"), uiText("Event"), uiText("Recipient"), uiText("Subject"), uiText("Status"), uiText("Attempts"), uiText("Action")].map(h => <TableCell sx={{ fontWeight: 650, bgcolor: '#F7F9FC', ...([uiText('Action'),uiText('Status'),uiText('Attempts')].includes(h)?{width:'1%',whiteSpace:'nowrap'}:{}) }} key={h} className={h===uiText("Status")?"table-status-column":undefined}>{h}</TableCell>)}
       </TableRow></TableHead><TableBody>
-        {outbox.length === 0 ? <TableRow><TableCell colSpan={7} align="center" sx={{ py: 5, color: '#8190A0' }}>{uiText("No delivery events yet.")}</TableCell></TableRow> :
-          outboxView.rows.map(m => <TableRow key={m.id} hover>
+        {outbox.length === 0 ? <TableRow><TableCell colSpan={8} align="center" sx={{ py: 5, color: '#8190A0' }}>{uiText("No delivery events yet.")}</TableCell></TableRow> :
+          outboxView.rows.map((m,index) => <TableRow key={m.id} hover>
+            <TableCell className="table-row-number" align="center">{outboxView.page * outboxSize + index + 1}</TableCell>
             <TableCell sx={{ whiteSpace: 'nowrap', fontSize: '.78rem' }}>{m.createdAt ? formatDateTime(m.createdAt) : '—'}</TableCell>
             <TableCell><Chip size="small" label={uiText(m.eventType)} variant="outlined" /></TableCell>
             <TableCell sx={{ fontSize: '.75rem' }}>{m.recipientEmail}</TableCell>
             <TableCell sx={{ minWidth: 190 }}><Tooltip title={m.subject || ''}><Typography fontSize=".73rem" noWrap sx={{ maxWidth: 265 }}>{m.subject}</Typography></Tooltip></TableCell>
-            <TableCell><Tooltip title={m.lastError || ''}><Chip size="small" label={uiText(m.status)} color={m.status === 'SENT' ? 'success' : m.status === 'FAILED' ? 'error' : m.status === 'RETRY' ? 'warning' : 'default'} /></Tooltip></TableCell>
+            <TableCell className="table-status-column"><Tooltip title={m.lastError || ''}><Chip size="small" label={uiText(m.status)} color={m.status === 'SENT' ? 'success' : m.status === 'FAILED' ? 'error' : m.status === 'RETRY' ? 'warning' : 'default'} /></Tooltip></TableCell>
             <TableCell align="center">{m.attempts}</TableCell>
             <TableCell>{m.status === 'FAILED' && <Button size="small" disabled={Boolean(busy)} onClick={() => execute('retry', () => api.post(`${BASE}/outbox/${m.id}/retry`), 'Email queued for retry')}>{uiText("Retry")}</Button>}</TableCell>
           </TableRow>)}
@@ -375,5 +385,18 @@ export default function CarEmailPage() {
     <Snackbar open={Boolean(toast)} autoHideDuration={4500} onClose={() => setToast('')} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
       <Alert onClose={() => setToast('')} severity="success" sx={{ width: '100%' }}>{uiText(toast)}</Alert>
     </Snackbar>
+    <ConfirmDialog
+      open={Boolean(deletingSender)}
+      title={uiText("Delete sender")}
+      message={deletingSender ? `Delete sender ${deletingSender.email}?` : ''}
+      confirmText={uiText("Delete")}
+      confirmColor="error"
+      onClose={() => setDeletingSender(null)}
+      onConfirm={async () => {
+        const s = deletingSender;
+        setDeletingSender(null);
+        await execute('delete', () => api.delete(`${BASE}/senders/${s.id}`), 'Sender deleted');
+      }}
+    />
   </Box>;
 }

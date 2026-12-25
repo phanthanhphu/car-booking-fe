@@ -11,7 +11,7 @@ export function calendarRows(rows) {
     const {members,anchor,window,total,key}=t;
     const statusAnchor=members.find(b=>b.status==='IN_PROGRESS') || members.find(b=>b.status==='ASSIGNED') || anchor;
     const join=(field,separator)=>[...new Set(members.map(b=>b[field]).filter(Boolean))].join(separator);
-    return {...statusAnchor,...window,id:`trip:${key}`,mine:members.some(b=>b.mine),
+    return {...statusAnchor,...window,id:`trip:${key}`,memberIds:members.map(b=>b.id),selectionId:(members.find(b=>b.mine)||statusAnchor).id,mine:members.some(b=>b.mine),
       photoBookingId:members.find(b=>b.photoBookingId)?.photoBookingId||null,
       pickupLocation:join('pickupLocation',' / '),destination:join('destination',' / '),
       requesterName:join('requesterName',', '),purpose:join('purpose',' / '),passengers:total};

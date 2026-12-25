@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const page=readFileSync(new URL('../CarLocationsPage.jsx',import.meta.url),'utf8');
+assert.match(page,/ArrowUpward/);
+assert.match(page,/ArrowDownward/);
+assert.match(page,/neighborId:neighbor.id/);
+assert.match(page,/carApi\.post\(`\/car-locations\/\$\{r.id\}\/move`/);
+assert.match(page,/i<=0/);
+assert.match(page,/i>=rows.length-1/);
+assert.match(page,/sortOrder\?\?'—'/);
+assert.doesNotMatch(page,/form\.sortOrder|patch\('sortOrder'/);
+assert.match(page,/await load\(\)/);
+assert.match(page,/label:'Location',sortable:false/);
+console.log('PASS: directory controls, full-list neighbor, boundary checks, no editable sort order, refresh and fixed display order (source assertions)');

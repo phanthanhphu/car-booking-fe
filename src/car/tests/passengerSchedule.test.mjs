@@ -13,3 +13,19 @@ assert.equal(duplicatePassengers([{...target,passengerDetails:[row('','B')]},{..
 assert.equal(duplicatePassengers([{...target,passengerDetails:[row('B','B','x@company.com')]},{...source,passengerDetails:[row('','Different name','X@COMPANY.COM')]}]),true);
 assert.equal(duplicatePassengers([{...target,passengerDetails:undefined},{...source,passengerDetails:undefined}]),true);
 console.log('Passenger schedule checks passed');
+// A dispatcher-confirmed multi-stop plan must use each traveller's own leg.
+const {passengerScheduleConflict,passengerLegWindow}=await import('../carTripUtils.js');
+const at=h=>'2026-12-16T'+h+':00';
+const window={pickupAt:at('10:30'),returnAt:at('16:00')};
+const stops=[{key:'name:st',departureAt:at('10:30')},{key:'name:hcm',arrivalAt:at('14:30'),departureAt:at('14:30')},{key:'name:q7',arrivalAt:at('16:00')}];
+const a={...source,id:'a',pickupLocation:'ST',destination:'HCM',passengerDetails:[row('A','User 0')]};
+const b={...source,id:'b',pickupLocation:'HCM',destination:'Q7',passengerDetails:[row('B','Phan Thanh Phu')]};
+assert.deepEqual(passengerLegWindow(a,window,stops),{pickupAt:at('10:30'),returnAt:at('14:30')});
+assert.deepEqual(passengerLegWindow(b,window,stops),{pickupAt:at('14:30'),returnAt:at('16:00')});
+const other={...a,id:'other',status:'APPROVED',pickupAt:at('14:30'),returnAt:at('15:00')};
+assert.equal(passengerScheduleConflict([a,b],window,[a,b,other],stops),false);
+assert.equal(passengerScheduleConflict([a,b],window,[{...other,pickupAt:at('14:00')}],stops),false);
+assert.equal(passengerScheduleConflict([a,b],window,[{...other,status:'ASSIGNED',pickupAt:at('14:00')}],stops),true);
+assert.equal(passengerScheduleConflict([a,b],window,[{...other,pickupAt:at('10:45'),passengerDetails:[row('C','Third person')]}],stops),false);
+assert.equal(passengerScheduleConflict([a,b],window,[{...other,status:'ASSIGNED',pickupAt:at('10:00'),returnAt:at('16:00'),plannedStops:[{key:'name:st',departureAt:at('14:30')},{key:'name:hcm',arrivalAt:at('15:00')}]}],stops),false);
+console.log('PASS: per-request adjusted stop times, adjacent windows, genuine conflicts and independent passengers.');

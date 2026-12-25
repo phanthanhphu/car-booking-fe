@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {continuationCandidates, continuationWindowValid, groupTrips, runningJoinKind, planRoute,validRouteOrder,resourceBlocksStart} from '../carTripUtils.js';
+import {suggestSharedRoute} from '../locationOrder.js';
+import {toLocalInput} from '../../utils/date.js';
+const now=Date.now(); const at=m=>toLocalInput(now+m*60000,true);
+const locations=[1,2,3,4,5].map(i=>({id:`p${i}`,name:`P${i}`,sortOrder:i,active:true}));
+const booking=(id,a,b,status='APPROVED')=>({id,pickupLocationId:`p${a}`,pickupLocation:`P${a}`,destinationId:`p${b}`,destination:`P${b}`,status,pickupAt:at(10),returnAt:at(70),passengers:1,vehicleId:'v',driverId:'d',version:1,...(status==='IN_PROGRESS'?{startedAt:at(-10)}:{})});
+const cases=[[1,3,1,3,'OVERLAP'],[1,3,1,2,'OVERLAP'],[1,3,2,3,'OVERLAP'],[1,4,2,3,'OVERLAP'],[1,3,2,4,'EXTENSION'],[1,4,2,3,'OVERLAP'],[1,2,2,3,'ONWARD'],[4,1,3,1,'OVERLAP'],[1,3,3,1,'ONWARD'],[1,3,2,1,null],[2,4,1,3,null]];
+for(const [a,b,c,d,expected] of cases)test(`running ${a}->${b}, ${c}->${d}: ${expected}`,()=>assert.equal(runningJoinKind(booking('b',c,d),groupTrips([booking('a',a,b,'IN_PROGRESS')])[0],locations),expected));
+for(const [a,b,c,d] of [[1,3,1,3],[1,2,1,3],[1,3,2,3],[1,4,2,3],[1,3,2,4],[1,4,2,3],[4,1,3,2]])test(`poster plan ${a}->${b}, ${c}->${d}`,()=>{const rows=[booking('a',a,b),booking('b',c,d)],plan=planRoute(rows),keys=suggestSharedRoute(plan,locations,k=>validRouteOrder(rows,k));assert.ok(keys);assert.ok(validRouteOrder(rows,keys));});
+test('overlap candidate with configured intermediate location',()=>{const parent=booking('a',1,3,'IN_PROGRESS'),next=booking('b',2,3); const t=groupTrips([parent])[0];assert.equal(continuationCandidates(next,[t],[parent],locations)[0].runningJoinKind,'OVERLAP');assert.equal(continuationCandidates(next,[t],[parent],[]).length,0);assert.equal(continuationWindowValid(next,{...t,runningJoinKind:'OVERLAP'},at(30),at(65),now),true);assert.equal(continuationWindowValid(next,{...t,runningJoinKind:'OVERLAP'},at(30),at(90),now),false);});
+test('related parent does not block start, unrelated vehicle use does',()=>{const parent=booking('a',1,3,'IN_PROGRESS'),child={...booking('b',2,3,'ASSIGNED'),runningJoinKind:'OVERLAP',continuationOfTripId:'a'};const trip=groupTrips([child])[0];assert.equal(resourceBlocksStart([parent,child],trip),false);assert.equal(resourceBlocksStart([parent,child,booking('x',1,3,'IN_PROGRESS')],trip),true);});
+test('conflicting or unconfigured ranks block intermediate join',()=>{const a=groupTrips([booking('a',1,3,'IN_PROGRESS')])[0],b=booking('b',2,3);assert.equal(runningJoinKind(b,a,locations.map(l=>l.id==='p2'?{...l,sortOrder:1}:l)),null);assert.equal(runningJoinKind(b,a,locations.filter(l=>l.id!=='p2')),null);});

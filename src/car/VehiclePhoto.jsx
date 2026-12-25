@@ -62,20 +62,34 @@ function VehiclePhoto({ vehicle, booking, draft, width=84, height=48 }) {
 
 export default memo(VehiclePhoto);
 
-export async function prepareVehiclePhoto(file){
+// Driver portraits have their own size budget; do not apply the landscape car limit.
+export function prepareVehiclePhoto(file){
+  return preparePhoto(file,960,640);
+}
+export function prepareDriverPhoto(file){
+  return preparePhoto(file,640,800);
+}
+async function preparePhoto(file,maxWidth,maxHeight){
   if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPG, PNG or WebP image.');
   if(file.size>5*1024*1024)throw new Error('Image must be 5 MB or smaller.');
   const bitmap=await createImageBitmap(file);
   try{
     if(bitmap.width*bitmap.height>25_000_000)throw new Error('Image resolution is too large.');
-    const scale=Math.min(1,960/bitmap.width,640/bitmap.height);
+    const scale=Math.min(1,maxWidth/bitmap.width,maxHeight/bitmap.height);
     const canvas=document.createElement('canvas');
-    canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-    const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Image processing is unavailable.');
-    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-    for(const quality of [.86,.72,.55,.4]){
-      const url=canvas.toDataURL('image/jpeg',quality);
-      if(url.startsWith('data:image/jpeg;base64,')&&url.length-23<=360000)return url.split(',')[1];
+    // Prefer a modest dimension reduction to extreme JPEG compression.
+    for(const factor of [1,.85,.7,.55,.4]){
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale*factor));
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale*factor));
+      const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Image processing is unavailable.');
+      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      for(const quality of [.95,.90,.85,.80]){
+        const url=canvas.toDataURL('image/jpeg',quality);
+        const prefix='data:image/jpeg;base64,';
+        if(url.startsWith(prefix)&&url.length-prefix.length<=360000)return url.slice(prefix.length);
+      }
     }
     throw new Error('Image could not be compressed. Try a smaller image.');
   }finally{bitmap.close();}

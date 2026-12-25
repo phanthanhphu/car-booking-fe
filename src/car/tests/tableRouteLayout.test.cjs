@@ -13,6 +13,6 @@ const flatten = x=>Array.isArray(x)?x.flatMap(flatten):x&&typeof x==='object'?[x
 const nodes=flatten(ctx.result);assert.equal(ctx.result.props.sx.gridTemplateColumns,'minmax(0,1fr) 16px minmax(0,1fr)');
 for(const address of ['Long pickup address','Long destination address']){const n=nodes.find(n=>n.type==='Typography'&&n.children.includes(address));assert.ok(n);assert.equal(n.props.sx.fontWeight,400);assert.equal(n.props.sx.WebkitLineClamp,2);assert.ok(nodes.some(n=>n.props.title?.includes(address)));}
 assert.equal(ctx.meta.children[0],'One way · Business');
-assert.match(file('MyCarBookingsPage.jsx'),/tableMinWidth=\{1640\} fixedLayout/);
+assert.match(file('MyCarBookingsPage.jsx'),/tableMinWidth=\{1500\} fixedLayout/);
 for(const name of ['MyCarBookingsPage.jsx','CarBookingTable.jsx','CarAssignmentsPage.jsx','CarSchedulesPage.jsx','CarDashboardPage.jsx'])assert.match(file(name),/<TableRoute pickup=/);
 console.log('PASS: table route horizontal, address weight and line cap, complete tooltip, single-line metadata, adoption across tables');

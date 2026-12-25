@@ -13,7 +13,7 @@ export default function CalendarEvent({ event, color, onOpen }) {
   const { booking: b, height, top, lane, lanes } = event;
   const density = calendarEventDensity(height);
   const time = `${timeShort(b.pickupAt)} – ${timeShort(b.returnAt)}`;
-  const status = uiText(statusLabels[b.status] || b.status || '—');
+  const status = uiText(statusLabels[b.displayStatus||b.status] || b.displayStatus || b.status || '—');
   const vehicle = [b.assignedVehiclePlate, b.assignedVehicleName].filter(Boolean).join(' · ');
   const detail = [b.mine?uiText("Your trip"):null,status, `${b.pickupLocation || '—'} → ${b.destination || '—'}`, `${dateText(b.pickupAt)} – ${dateText(b.returnAt)}`, vehicle, b.assignedDriverName, b.requesterName].filter(Boolean);
   const tooltip = <Box sx={{ display:'grid', gap:.3, overflowWrap:'anywhere' }}>{detail.map((line,i)=>line===`${b.pickupLocation || '—'} → ${b.destination || '—'}`?<Box key={i} sx={{bgcolor:"background.paper",color:"text.primary",p:.6,borderRadius:1}}><RouteDisplay pickup={b.pickupLocation} destination={b.destination} compact/></Box>:<div key={i}>{line}</div>)}</Box>;

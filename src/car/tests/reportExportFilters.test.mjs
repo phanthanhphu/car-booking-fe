@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { filterCarBookingRows } from '../carBookingFilters.js';
-import { buildCarReportExcel } from '../carReportExcel.js';
+import { buildCarReportExcel, reportColumns, reportFileName } from '../carReportExcel.js';
 import { paginate } from '../pagination.js';
 import { formatDateTime } from '../../utils/date.js';
 const rows = Array.from({length: 25}, (_, i) => ({
@@ -24,19 +24,26 @@ assert.equal(paginate(filtered,1,10).rows.length,2);
 const blob=buildCarReportExcel(filtered,{search:'Nguyễn Văn A',statusLabel:'Completed',formatDateTime});
 // The XLSX generator uses uncompressed ZIP entries, making sheet XML searchable.
 const data=new TextDecoder().decode(await blob.arrayBuffer());
-assert.equal((data.match(/<row r="\d+" ht=/g)||[]).length,18); // 6 header rows + 12 matching records
+assert.equal((data.match(/<row r="\d+" ht=/g)||[]).length,14); // 2 header rows + 12 matching records
 assert.equal((data.match(/<t xml:space="preserve">Nguyễn Văn A<\/t>/g)||[]).length,12);
 assert.equal((data.match(/<t xml:space="preserve">COMPLETED<\/t>/g)||[]).length,12);
 assert.ok(!data.includes('Trần Văn B'));
 assert.ok(!data.includes('>ASSIGNED<'));
 assert.ok(data.includes('Matching legs: 12'));
 assert.ok(data.includes('Search: Nguyễn Văn A'));
-assert.ok(data.includes('<autoFilter ref="A6:AE18"/>'));
-assert.ok(data.includes('Auto ended'));
+assert.equal(reportColumns.length,19); // concise dispatcher-focused trip statistics columns
+assert.ok(data.includes('<autoFilter ref="A2:S14"/>'));
+assert.ok(data.includes('Actual start'));
+assert.ok(data.includes('Actual end'));
+assert.ok(data.includes('Notes / Reason'));
+assert.ok(!data.includes('Approved by (ID)'));
+assert.ok(!data.includes('Auto ended')); // backend never auto-finishes trips
 const page=readFileSync(new URL('../CarReportsPage.jsx',import.meta.url),'utf8');
 const table=readFileSync(new URL('../CarBookingTable.jsx',import.meta.url),'utf8');
 assert.ok(page.includes('downloadCarReportExcel(filtered,'));
 assert.ok(page.includes('filteredRows: filtered'));
 assert.ok(table.includes('localFilters?.filteredRows ?? filterCarBookingRows'));
 assert.ok(table.includes('remote || localFilters || {}'));
+assert.match(reportFileName('en'),/^BSL_Trip_Statistics_Report_\d{8}_\d{4}\.xlsx$/);
+assert.match(reportFileName('vi'),/^BSL_Bao_Cao_Thong_Ke_Chuyen_Di_\d{8}_\d{4}\.xlsx$/);
 console.log('Report filter + Excel regression passed');

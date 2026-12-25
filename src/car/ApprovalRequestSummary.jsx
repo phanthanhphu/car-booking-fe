@@ -1,3 +1,4 @@
+import { hasUnverifiedLocations } from './routeNotes.js';
 import { LocationDisplay } from './RouteDisplay';
 import { Avatar, Box, Chip, Divider, Stack, Typography } from '@mui/material';
 import { ArrowDownward, PeopleAltOutlined, MyLocationOutlined, LocationOnOutlined } from '@mui/icons-material';
@@ -57,7 +58,7 @@ export default function ApprovalRequestSummary({booking,showStatus=false}) {
           <Avatar sx={{width:36,height:36,bgcolor:'#E0EAF2',color:'#2E5B7A',fontSize:13}}>{initials}</Avatar>
           <Box sx={{minWidth:0}}><Typography component="div" variant="caption" color="text.secondary">{uiText('Full name')}</Typography><Typography variant="body2" fontWeight={650} sx={{overflowWrap:'anywhere'}}>{name}</Typography></Box>
         </Stack>
-        {[[uiText('Department'),requester.department],[tr('Designation','Chức vụ'),requester.designation],[tr('Company','Công ty'),requester.company]].map(([label,value])=><Box key={label} sx={{minWidth:0}}><Typography component="div" variant="caption" color="text.secondary">{label}</Typography><Typography variant="body2" fontWeight={500} sx={{overflowWrap:'anywhere'}}>{value}</Typography></Box>)}
+        {[[uiText('Department'),requester.department]].map(([label,value])=><Box key={label} sx={{minWidth:0}}><Typography component="div" variant="caption" color="text.secondary">{label}</Typography><Typography variant="body2" fontWeight={500} sx={{overflowWrap:'anywhere'}}>{value}</Typography></Box>)}
       </Box>
       {profileLoading?<Typography variant="caption" color="text.secondary">{tr('Loading employee profile…','Đang tải thông tin nhân viên…')}</Typography>:profileError?<Typography variant="caption" color="text.secondary">{tr('Employee profile unavailable; showing recorded details.','Không tải được danh mục nhân viên; đang hiển thị thông tin đã lưu.')}</Typography>:requester.matched?<Typography variant="caption" color="text.secondary">{tr('Current employee directory information','Thông tin hiện tại từ danh mục nhân viên')}</Typography>:null}
       <Divider sx={{mb:1}}/>
@@ -65,6 +66,8 @@ export default function ApprovalRequestSummary({booking,showStatus=false}) {
       {showStatus&&<Box sx={{mt:1}}><CarStatus status={requestDisplayStatus(booking)}/></Box>}
     </Box>
     <Box sx={{display:'grid',gridTemplateColumns:{xs:'minmax(0,1fr)',sm:legs.length===2?'repeat(2,minmax(0,1fr))':'minmax(0,1fr)'},gap:1.25}}>{legs.map(leg=><LegCard key={leg.title} leg={leg}/>)}</Box>
+    {hasUnverifiedLocations(booking)&&<Typography color="warning.main" variant="body2">{tr("Unverified locations — Admin must confirm before dispatch.","Địa điểm chưa xác minh — Admin cần xác nhận trước khi phân xe.")}</Typography>}
+    {(booking.waypoints||[]).map((stop,i)=><Typography key={stop.id||i} variant="body2">{tr("Intermediate destination","Điểm đến trung gian")} {i+1}: {stop.name}</Typography>)}
     {lookup&&error&&<Typography variant="caption" color="text.secondary">{uiText('Latest return details unavailable; showing requested plan only.')}</Typography>}
     <DetailGrid fields={[["Shared trip allowed",shared==null?null:uiText(shared?'Yes':'No')],[booking.status==='REJECTED'?"Reason for rejection":"Manager decision note",booking.managerNote,true],["Reason for deletion",booking.adminDeleteReason,true],["Deleted at",dateValue(booking.adminDeletedAt)]]}/>
     {showStatus&&booking.status!=='PENDING_APPROVAL'&&<Box sx={{border:'1px solid',borderColor:'divider',borderRadius:'4px',p:1.5}}>

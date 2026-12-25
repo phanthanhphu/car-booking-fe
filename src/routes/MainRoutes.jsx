@@ -12,8 +12,9 @@ import CarLocationsPage from '../car/CarLocationsPage';
 import CarResourcesPage from '../car/CarResourcesPage';
 import CarReportsPage from '../car/CarReportsPage';
 import CarEmailPage from '../car/CarEmailPage';
+import SystemAuditPage from '../car/SystemAuditPage';
 import UserManagementPage from '../pages/UserManagementPage';
-import { CAR_MANAGEMENT_ROLES, CAR_REQUESTER_ROLES } from '../constants/access.js';
+import { CAR_DISPATCH_REVIEW_ROLES, CAR_MANAGEMENT_ROLES, CAR_REQUESTER_ROLES } from '../constants/access.js';
 import { RequireRoles, RequireAdmin, RequireAuth } from '../components/RequireRole';
 function RequesterRoute({children}){return <RequireRoles roles={CAR_REQUESTER_ROLES}>{children}</RequireRoles>;}
 function ManagerRoute({children}){const {canReviewCars,loading}=useAuth();if(loading)return null;return canReviewCars?children:<Navigate to="/dashboard" replace/>;}
@@ -23,7 +24,7 @@ export default function MainRoutes(){return <Route path="/" element={<RequireAut
  <Route path="new-car-request" element={<RequesterRoute><Navigate to="/car-calendar?new=1" replace/></RequesterRoute>}/>
  <Route path="my-car-bookings" element={<MyCarBookingsPage/>}/>
  <Route path="car-calendar" element={<CarCalendarPage/>}/>
- <Route path="car-schedules" element={<RequireRoles roles={CAR_MANAGEMENT_ROLES}><CarSchedulesPage/></RequireRoles>}/>
+ <Route path="car-schedules" element={<RequireRoles roles={CAR_DISPATCH_REVIEW_ROLES}><CarSchedulesPage/></RequireRoles>}/>
  <Route path="email-car-approval" element={<ManagerRoute><EmailApprovalPage/></ManagerRoute>}/>
  <Route path="manager-approvals" element={<ManagerRoute><ManagerApprovalsPage/></ManagerRoute>}/>
  <Route path="car-assignments" element={<RequireRoles roles={CAR_MANAGEMENT_ROLES}><CarAssignmentsPage/></RequireRoles>}/>
@@ -32,5 +33,6 @@ export default function MainRoutes(){return <Route path="/" element={<RequireAut
  <Route path="drivers" element={<RequireRoles roles={CAR_MANAGEMENT_ROLES}><CarResourcesPage kind="drivers"/></RequireRoles>}/>
  <Route path="car-reports" element={<RequireRoles roles={CAR_MANAGEMENT_ROLES}><CarReportsPage/></RequireRoles>}/>
  <Route path="users" element={<RequireAdmin><UserManagementPage/></RequireAdmin>}/>
+ <Route path="audit-logs" element={<RequireAdmin><SystemAuditPage/></RequireAdmin>}/>
  <Route path="email-management" element={<RequireAdmin><CarEmailPage/></RequireAdmin>}/>
  </Route>}

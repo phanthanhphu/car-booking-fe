@@ -1,3 +1,5 @@
+import { immediateAssignmentLink } from './dispatchRequestFlow.js';
+import {TripTimelineAction} from "./TripTimelineDrawer";
 import { formatDate } from '../utils/date.js';
 import { canCreateBooking } from '../auth/roles.js';
 import { t as uiText, locale, useLanguage } from '../i18n/language';
@@ -9,7 +11,7 @@ import { calendarRows, calendarDayKey as dateKey, calendarAddDays as addDays, ca
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material';
 import { AddRounded, ChevronLeftOutlined, ChevronRightOutlined, TodayOutlined } from '@mui/icons-material';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { CarPanel, CarTitle, carApi, Message, ReloadButton, dateText, timeShort, CarStatus, statusLabels } from './CarShared';
 import NewCarRequestPage from './NewCarRequestPage';
@@ -19,7 +21,7 @@ const HOUR_HEIGHT = 64;
 const HEIGHT = 24 * HOUR_HEIGHT;
 const label = (value, options) => options.weekday ? new Date(`${value}T12:00:00`).toLocaleDateString(locale(), options) : formatDate(value);
 const statuses = ['PENDING_APPROVAL', 'APPROVED', 'PENDING_ASSIGNMENT', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED'];
-const colors = { PENDING_APPROVAL: '#B7791F', APPROVED: '#7C63B5', PENDING_ASSIGNMENT: '#B7791F', ASSIGNED: '#238464', IN_PROGRESS: '#2E5B7A', COMPLETED: '#64748B' };
+const colors = { PENDING_DISPATCH_APPROVAL: '#B7791F', PENDING_APPROVAL: '#B7791F', APPROVED: '#7C63B5', PENDING_ASSIGNMENT: '#B7791F', ASSIGNED: '#238464', IN_PROGRESS: '#2E5B7A', COMPLETED: '#64748B' };
 const nextSlot = () => new Date((Math.floor(Date.now() / (SLOT * 60000)) + 1) * SLOT * 60000);
 const makeSlot = (start) => ({ pickupAt: calendarInput(start), returnAt: calendarInput(new Date(+start + 3600000)) });
 
@@ -29,6 +31,7 @@ export default function CarCalendarPage() {
   const { user } = useAuth();
   const canCreate = canCreateBooking(user);
   const [params, setParams] = useSearchParams();
+  const navigate=useNavigate();
   const [start, setStart] = useState(() => weekStart(dateKey(new Date())));
   const [success, setSuccess] = useState('');
   const [notice, setNotice] = useState('');
@@ -38,7 +41,7 @@ export default function CarCalendarPage() {
   const enabled=Boolean(user?.id && user?.role && user.enabled!==false && user.active!==false);
   const {data:rows,error,loading,refreshing,refresh} = useStableLoad(`calendar:${user?.id}:${user?.role}:${start}`,
     () => carApi.get(`/car-bookings/calendar?start=${encodeURIComponent(start)}`),
-    {initial:[], enabled, pollMs:30000});
+    {initial:[], enabled, pollMs:15000});
   useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = 7 * HOUR_HEIGHT; }, []);
   useEffect(()=>{setViewId(null);},[start,user?.id,user?.role,enabled]);
   useEffect(() => {
@@ -48,7 +51,7 @@ export default function CarCalendarPage() {
   }, [params, canCreate, setParams]);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(start, i)), [start]);
   const scheduled = useMemo(()=>calendarRows(rows),[rows]);
-  const view=scheduled.find(b=>b.id===viewId)||null;
+  const view=scheduled.find(b=>b.id===viewId||b.memberIds?.includes(viewId))||null;
   useEffect(()=>{if(viewId && !loading && !view)setViewId(null);},[viewId,view,loading]);
   const events = useMemo(() => days.map((day) => dayEvents(scheduled, day, HEIGHT)), [days, scheduled]);
   function openSlot(slot) {
@@ -56,7 +59,8 @@ export default function CarCalendarPage() {
     if (calendarSlotIsPast(slot)) { setNotice('Please select a pickup time in the future.'); return; }
     setNotice(''); setCreateSlot(makeSlot(slot)); setSuccess('');
   }
-  function submitted(saved) {
+  function submitted(saved,intent) {
+    if(intent==='assign'&&saved?.id){setCreateSlot(null);navigate(immediateAssignmentLink(saved.id));return;}
     setCreateSlot(null); setSuccess(saved?.status==='APPROVED'?'Your car request was submitted and is awaiting vehicle assignment.':saved?.status==='PENDING_APPROVAL'?'Your request was submitted to your Manager for approval.':'Car request submitted successfully.'); refresh();
   }
   return <Box className="desktop-workspace">
@@ -84,7 +88,7 @@ export default function CarCalendarPage() {
               const time = slotAt(day, n * SLOT), past = calendarSlotIsPast(time);
               return <Box key={n} component="button" type="button" disabled={!canCreate} aria-label={`${uiText("Request a car on")} ${formatDate(day)} ${uiText("at")} ${timeShort(time)}`} onClick={() => openSlot(time)} sx={{ display: 'block', width: '100%', height: HOUR_HEIGHT / 2, p: 0, border: 0, borderBottom: n % 2 ? '1px solid #E1E8F0' : '1px dashed #EDF2F7', bgcolor: past ? '#F7F9FC' : '#fff', cursor: canCreate ? 'pointer' : 'default', '&:hover': canCreate ? { bgcolor: past ? '#EDF1F5' : '#E8F2FF' } : {}, '&:focus-visible': { outline: '2px solid #2E5B7A', outlineOffset: -2 } }}/>;
             })}
-            {events[i].map((event) => <CalendarEvent key={event.booking.id} event={event} color={colors[event.booking.status] || '#64748B'} onOpen={b=>setViewId(b.id)}/>)}
+            {events[i].map((event) => <CalendarEvent key={event.booking.id} event={event} color={colors[event.booking.displayStatus] || colors[event.booking.status] || '#64748B'} onOpen={b=>setViewId(b.selectionId||b.id)}/>)}
           </Box>)}
         </Box>
       </Box>
@@ -100,7 +104,7 @@ export default function CarCalendarPage() {
     <Dialog open={Boolean(view)} onClose={() => setViewId(null)} fullWidth maxWidth="md">
       <DialogTitle>{uiText("Trip Details")}</DialogTitle>
       <DialogContent dividers>{view && <><CompactRoute pickup={view.pickupLocation} destination={view.destination} status={<CarStatus status={view.displayStatus||view.status}/>}/>{view.assignedVehicleName&&<Stack direction="row" alignItems="center" gap={1} sx={{mb:1}}><VehiclePhoto booking={view.photoBookingId?{id:view.photoBookingId,vehicleId:true,assignedVehicleName:view.assignedVehicleName}:undefined} vehicle={!view.photoBookingId?{name:view.assignedVehicleName}:undefined} width={100} height={60}/><Typography variant="body2">{view.assignedVehicleName}</Typography></Stack>}<DetailGrid columns={3} fields={[["Requester",view.requesterName],["Passengers",view.passengers],["Purpose",view.purpose,true],["Planned pickup",dateText(view.plannedPickupAt||view.pickupAt)],["Estimated arrival",dateText(view.returnAt)],[view.startedAutomatically===true?"System start":"Actual start",view.startedAt&&dateText(view.startedAt)],[view.completedAutomatically===true?"System completion (scheduled)":"Actual completion",view.completedAt&&dateText(view.completedAt)],["Car",view.assignedVehiclePlate],["Driver",view.assignedDriverName]]}/></>}</DialogContent>
-      <DialogActions><Button onClick={() => setViewId(null)}>{uiText("Close")}</Button></DialogActions>
+      <DialogActions>{view?.photoBookingId&&<TripTimelineAction booking={{id:view.photoBookingId,status:view.status,vehicleId:view.vehicleId||view.assignedVehiclePlate,dispatchApprovalPending:view.dispatchApprovalPending}} readOnly/>}<Button onClick={() => setViewId(null)}>{uiText("Close")}</Button></DialogActions>
     </Dialog>
   </Box>;
 }

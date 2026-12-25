@@ -24,6 +24,7 @@ import SearchOutlined from '@mui/icons-material/SearchOutlined';
 import FilterToolbar from './FilterToolbar';
 import RestartAltOutlined from '@mui/icons-material/RestartAltOutlined';
 
+const isStatusColumn = (column) => ["status", "displayStatus", "resourceStatus", "active"].includes(column.key);
 const textValue = (value) => {
   if (value === null || value === undefined) return '';
   if (typeof value === 'boolean') return value ? 'true active enabled' : 'false disabled inactive';
@@ -169,17 +170,18 @@ export default function DataTable({
       )}
 
       <TableContainer className="desktop-data-body" sx={{ overflow: 'auto' }}>
-        <Table stickyHeader size={dense ? 'small' : 'medium'} sx={{ minWidth: tableMinWidth || Math.max(560,columns.length*105), tableLayout: fixedLayout ? 'fixed' : 'auto', borderCollapse: 'separate', borderSpacing: 0 }}>
+        <Table className={fixedLayout ? "table-status-fixed" : undefined} stickyHeader size={dense ? 'small' : 'medium'} sx={{ minWidth: tableMinWidth || Math.max(560,columns.length*105), tableLayout: fixedLayout ? 'fixed' : 'auto', borderCollapse: 'separate', borderSpacing: 0 }}>
           <TableHead>
             <TableRow>
-              <TableCell align="center" sx={{ width: 44, whiteSpace: 'nowrap', borderBottom: '1px solid #D7E1EB !important', py: .6, fontWeight: 650 }}>{uiText("No.")}</TableCell>
+              <TableCell className="table-row-number" scope="col" align="center" sx={{ width: 44, whiteSpace: 'nowrap', borderBottom: '1px solid #D7E1EB !important', py: .6, fontWeight: 650 }}>{uiText("No.")}</TableCell>
               {columns.map((column) => (
                 <TableCell
                   key={column.key}
+                  className={isStatusColumn(column) ? "table-status-column" : column.key === "actions" && !fixedLayout ? "table-action-column" : undefined}
                   align={column.align || 'left'}
                   sortDirection={sortKey===column.key?sortDirection:false}
                   sx={{
-                    width: column.width,
+                    width: column.width ?? (isStatusColumn(column) ? (fixedLayout ? 112 : "1%") : !fixedLayout && column.key === 'actions' ? '1%' : undefined),
                     whiteSpace: 'nowrap',
                     cursor: column.sortable === false || column.key === 'actions' ? 'default' : 'pointer',
                     userSelect: 'none',
@@ -198,19 +200,20 @@ export default function DataTable({
           <TableBody>
             {!loading && visibleRows.map((row, index) => (
               <TableRow key={getKey(row, effectivePage * rowsPerPage + index)} hover>
-                <TableCell align="center" sx={{ width: 44, borderBottom: '1px solid #E2E9F0 !important', py: .65, fontWeight: 500, color: '#5C6B7A' }}>{effectivePage * rowsPerPage + index + 1}</TableCell>
+                <TableCell className="table-row-number" align="center" sx={{ width: 44, borderBottom: '1px solid #E2E9F0 !important', py: .65, fontWeight: 500, color: '#5C6B7A' }}>{effectivePage * rowsPerPage + index + 1}</TableCell>
                 {columns.map((column) => (
                   <TableCell
                     key={column.key}
+                    className={isStatusColumn(column) ? "table-status-column" : column.key === "actions" && !fixedLayout ? "table-action-column" : undefined}
                     align={column.align || 'left'}
-                    sx={{ borderBottom: '1px solid #E2E9F0 !important', py: .65, ...column.cellSx }}
+                    sx={{ borderBottom: '1px solid #E2E9F0 !important', py: .65, ...(!fixedLayout && column.key === 'actions' ? {whiteSpace:'nowrap'} : {}), ...column.cellSx }}
                   >
                     {column.render ? column.render(row) : row[column.key]}
                   </TableCell>
                 ))}
               </TableRow>
             ))}
-            {loading && Array.from({length:Math.min(rowsPerPage,5)},(_,i)=><TableRow key={`loading-${i}`} aria-hidden="true">{Array.from({length:columns.length+1},(_,j)=><TableCell key={j}><Skeleton variant="text" width={j===0?24:'75%'} animation="wave"/></TableCell>)}</TableRow>)}
+            {loading && Array.from({length:Math.min(rowsPerPage,5)},(_,i)=><TableRow key={`loading-${i}`} aria-hidden="true">{Array.from({length:columns.length+1},(_,j)=><TableCell key={j} className={j===0?"table-row-number":undefined}><Skeleton variant="text" width={j===0?24:'75%'} animation="wave"/></TableCell>)}</TableRow>)}
             {loading && <TableRow><TableCell colSpan={columns.length+1}><Typography role="status" color="text.secondary" variant="body2">{uiText("Loading records…")}</Typography></TableCell></TableRow>}
             {!loading && !visibleRows.length && <EmptyTableRow colSpan={columns.length + 1} message={rows.length ? uiText("No matching records for the selected filters.") : emptyMessage || uiText("No records yet.")}/>}
           </TableBody>

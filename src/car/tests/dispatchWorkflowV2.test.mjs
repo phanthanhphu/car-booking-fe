@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {CAR_DISPATCH_REVIEW_ROLES,CAR_MANAGEMENT_ROLES} from '../../constants/access.js';
+import {canEditCarRequest} from '../approvalPermissions.js';
+import {canRemovePassenger} from '../passengerRemoval.js';
+import {filterCarBookingRows} from '../carBookingFilters.js';
+import {requestDisplayStatus,planRoute,validRouteOrder} from '../carTripUtils.js';
+import {buildCarReportExcel} from '../carReportExcel.js';
+import {formatDateTime} from '../../utils/date.js';
+import {csvText,travelExpenseSource} from '../carOperationalReports.js';
+const manager={id:'m',role:'CAR_MANAGER',enabled:true};
+const pending={id:'a',status:'ASSIGNED',dispatchApprovalPending:true,version:1,passengers:2};
+const assigned={...pending,id:'b',dispatchApprovalPending:false};
+assert.ok(CAR_MANAGEMENT_ROLES.includes('CAR_DISPATCHER'));
+assert.ok(!CAR_DISPATCH_REVIEW_ROLES.includes('CAR_DISPATCHER'));
+assert.ok(CAR_DISPATCH_REVIEW_ROLES.includes('CAR_MANAGER'));
+assert.equal(canEditCarRequest(pending,manager),false);
+assert.equal(canEditCarRequest(assigned,manager),true);
+assert.equal(canRemovePassenger({...pending,passengerDetails:[{},{}]},manager),false);
+assert.equal(requestDisplayStatus(pending),'PENDING_DISPATCH_APPROVAL');
+assert.deepEqual(filterCarBookingRows([pending,assigned],{status:'ASSIGNED'}),[assigned]);
+assert.deepEqual(filterCarBookingRows([pending,assigned],{status:'PENDING_DISPATCH_APPROVAL'}),[pending]);
+const route=(a,b)=>({pickupLocationId:a,pickupLocation:a,destinationId:b,destination:b});
+for(const [a,b,stops] of [['ST,HCM','ST,HCM','ST,HCM'],['ST,HCM','ST,BD','ST,HCM,BD'],['ST,BD','HCM,BD','ST,HCM,BD'],['ST,DN','HCM,BD','ST,HCM,BD,DN'],['ST,BD','HCM,DN','ST,HCM,BD,DN'],['ST,BD','LA,HCM','ST,LA,HCM,BD']]){
+ const rows=[route(...a.split(',')),route(...b.split(','))];
+ assert.ok(planRoute(rows));assert.equal(validRouteOrder(rows,stops.split(',').map(s=>'id:'+s)),true);
+ assert.equal(validRouteOrder(rows,stops.split(',').reverse().map(s=>'id:'+s)),false);
+}
+assert.equal(planRoute([route('ST','HCM'),route('HCM','ST')]),null);
+const data=new TextDecoder().decode(await buildCarReportExcel([pending],{formatDateTime}).arrayBuffer());
+assert.match(data,/>PENDING_DISPATCH_APPROVAL</);
+assert.ok(csvText(['field'],[['=1+1']]).includes("'=1+1"));
+assert.equal(travelExpenseSource([pending,assigned]).length,0);
+const page=readFileSync(new URL('../CarAssignmentsPage.jsx',import.meta.url),'utf8');
+assert.match(page,/versions:Object.fromEntries\(t\.members\.map/);
+assert.match(page,/!awaitingReview&&<Typography/);
+console.log('PASS: dispatch permissions, pending status filters/export, six route examples, cycle, CSV injection, special status UI.');

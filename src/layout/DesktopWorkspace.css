@@ -33,7 +33,7 @@
 .compact-form-grid .MuiFormControl-root { width:100%; }
 .MuiDialog-paper .MuiDialogTitle-root,.MuiDialog-paper .MuiDialogActions-root { flex-shrink:0; }
 .MuiDialog-paper .MuiDialogContent-root { min-height:0; overscroll-behavior:contain; }
-.desktop-workspace .MuiTableCell-root { overflow-wrap:anywhere; }
+.desktop-workspace .MuiTableCell-root { overflow-wrap:break-word; word-break:normal; }
 .desktop-workspace .MuiTableCell-stickyHeader { z-index:2; }
 
 /* V4: corporate workspace — keep scroll inside the data region, no decorative chrome. */
@@ -46,7 +46,7 @@
 .corporate-workspace .MuiTablePagination-displayedRows,
 .corporate-workspace .MuiTablePagination-selectLabel { font-size: 13px !important; }
 .corporate-workspace .MuiTab-root { min-height: 38px; }
-.corporate-workspace .MuiTableCell-root { min-width: 0; }
+
 .corporate-workspace .MuiInputBase-root { min-width: 0; }
 .corporate-workspace .MuiButton-root:focus-visible,
 .corporate-workspace .MuiIconButton-root:focus-visible { outline: 2px solid #2E5B7A; outline-offset: 2px; }
@@ -59,6 +59,7 @@
 
 /* V4.2: outlined MUI labels extend above their field. Reserve real space
    rather than disabling overflow on the workspace (which must keep its scroll). */
+.desktop-page-heading { padding-top: 12px; }
 .compact-field-row { padding-top: 12px; padding-bottom: 2px; min-width: 0; flex-shrink: 0; }
 .compact-field-scroll { padding-top: 12px; }
 .compact-form-grid { padding-top: 10px; row-gap: 16px; }

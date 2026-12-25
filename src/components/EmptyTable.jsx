@@ -11,10 +11,12 @@ export function EmptyTableRow({ colSpan, message, loading = false }) {
 
 // Used by list/card workspaces that have no populated rows to display.
 export default function EmptyTable({ headers, message, loading = false }) {
+  useLanguage();
+  const labels = [uiText("No."), ...headers.filter(label => !["No.", "STT", uiText("No.")].includes(label))];
   return <TableContainer sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '4px', bgcolor: 'background.paper', overflowX: 'auto' }}>
-    <Table size="small" sx={{ minWidth: Math.max(280, headers.length * 92), '& th': { whiteSpace: 'nowrap' } }}>
-      <TableHead><TableRow>{headers.map((label, i) => <TableCell key={i}>{label}</TableCell>)}</TableRow></TableHead>
-      <TableBody><EmptyTableRow colSpan={headers.length} message={message} loading={loading}/></TableBody>
+    <Table size="small" sx={{ minWidth: Math.max(280, labels.length * 92), '& th': { whiteSpace: 'nowrap' } }}>
+      <TableHead><TableRow>{labels.map((label, i) => <TableCell key={i} className={i===0?"table-row-number":undefined} align={i===0?"center":undefined} scope="col">{label}</TableCell>)}</TableRow></TableHead>
+      <TableBody><EmptyTableRow colSpan={labels.length} message={message} loading={loading}/></TableBody>
     </Table>
   </TableContainer>;
 }

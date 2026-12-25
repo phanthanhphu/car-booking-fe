@@ -279,7 +279,7 @@ export default function DashboardLayout() {
         </Toolbar>
       </AppBar>
 
-      <Snackbar open={Boolean(notification)} autoHideDuration={3200} onClose={clearNotification} anchorOrigin={{ vertical: 'top', horizontal: 'right' }} sx={{ mt: 6.5 }}>
+      <Snackbar open={Boolean(notification)} autoHideDuration={3200} onClose={clearNotification} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
         <Alert onClose={clearNotification} severity={notification?.severity || 'success'} variant="filled" sx={{ width: '100%', minWidth: 320 }}>
           {uiText(notification?.message || '')}
         </Alert>

@@ -5,6 +5,7 @@ import { useStableLoad } from './useStableLoad';
 import { Alert, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { EditOutlined, PreviewOutlined, RefreshOutlined, SaveOutlined } from '@mui/icons-material';
 import { CarPanel, SectionHeading, Message, carApi } from './CarShared';
+import ConfirmDialog from '../components/ConfirmDialog';
 const root = '/admin/mail/car-templates';
 const detailKeys = [ ['requester','Requester'], ['requesterEmail','Requester email'], ['manager','Manager email'], ['route','Route'], ['pickupLocation','Pickup location'], ['destination','Destination'], ['pickup','Pickup time'], ['journeyType','Trip type'], ['journeyLeg','Trip leg'], ['return','Return time'], ['purpose','Purpose'], ['passengers','Passengers'], ['vehicle','Car'], ['driver','Driver'], ['driverPhone','Driver phone'], ['status','Status'], ['reason','Reason'], ['deadline','Response deadline'], ['proposedPickup','Proposed pickup'], ['proposedReturn','Proposed return'] ];
 function Preview({data}) {
@@ -23,15 +24,16 @@ function EventEditor({selected, events}) {
   const [busy,setBusy] = useState(false);
   const [success,setSuccess] = useState('');
   const [dialogError,setDialogError] = useState('');
+  const [confirmReset,setConfirmReset] = useState(false);
   const [previewStale,setPreviewStale] = useState(false);
   const {data:editor,loading,error,refresh}=useStableLoad(`${root}/${selected}`,()=>carApi.get(`${root}/${selected}`),{pause:busy||Boolean(draft)});
   const event=events.find(e=>e.id===selected);
   function open(){setDraft({...editor.fields});setDraftPreview(editor.preview);setDialogError('');setPreviewStale(false);setSuccess('');}
   function close(){if(!busy){setDraft(null);setDialogError('');}}
   function edit(key,value){setDraft(f=>({...f,[key]:value}));setPreviewStale(true);}
-  async function action(kind){
+  async function action(kind, confirmed=false){
     if(busy||!draft)return;
-    if(kind==='reset'&&!window.confirm(uiText("Restore this email template to its default content?")))return;
+    if(kind==='reset'&&!confirmed){setConfirmReset(true);return;}
     setBusy(true);setDialogError('');
     try {
       if(kind==='preview'){setDraftPreview(await carApi.post(`${root}/${selected}/preview`,{fields:draft}));setPreviewStale(false);}
@@ -80,6 +82,15 @@ function EventEditor({selected, events}) {
       </DialogContent>}
       <DialogActions sx={{p:1.5,flexWrap:'wrap'}}><Button color="error" variant="outlined" startIcon={<RefreshOutlined/>} disabled={busy||!editor?.customized} onClick={()=>action('reset')}>{uiText("Restore default")}</Button><Box sx={{flex:1}}/><Button onClick={close} disabled={busy}>{uiText("Cancel")}</Button><Button variant="contained" startIcon={<SaveOutlined/>} disabled={busy||!draft?.subject?.trim()} onClick={()=>action('save')}>{busy?uiText("Processing..."):uiText("Save template")}</Button></DialogActions>
     </Dialog>
+    <ConfirmDialog
+      open={confirmReset}
+      title={uiText("Restore default")}
+      message={uiText("Restore this email template to its default content?")}
+      confirmText={uiText("Restore")}
+      confirmColor="warning"
+      onClose={() => setConfirmReset(false)}
+      onConfirm={async () => { setConfirmReset(false); await action('reset', true); }}
+    />
   </>;
 }
 

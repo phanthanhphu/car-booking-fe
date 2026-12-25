@@ -17,6 +17,14 @@ export function parseDateField(date, time, type, seconds = false) {
   }
   return type === 'date' ? day : type === 'time' ? clock : `${day}T${clock}`;
 }
+export function parseDirectDateField(raw, type, seconds = false) {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return '';
+  if (type === 'date') return parseDateField(trimmed, '', 'date');
+  if (type === 'time') return parseDateField('', trimmed, 'time', seconds);
+  const parts = trimmed.split(/\s+/);
+  return parts.length === 2 ? parseDateField(parts[0], parts[1], 'datetime-local', seconds) : '';
+}
 export function fieldDisplay(value, type, seconds = false) {
   if (!value) return '';
   if (type === 'date') return formatDate(value);

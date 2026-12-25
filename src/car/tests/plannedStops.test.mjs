@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {suggestPlannedStops,plannedStopErrors,suggestedEndpoint} from '../plannedStops.js';
+const t=x=>'2026-12-16T'+x+':00';
+const rows=[{pickupLocation:'ST',destination:'HCM',requestedPickupAt:t('09:30'),requestedReturnAt:t('10:00')},{pickupLocation:'HCM',destination:'Q7',requestedPickupAt:t('10:00'),requestedReturnAt:t('12:00')}];
+const keys=['name:st','name:hcm','name:q7'];
+assert.equal(suggestedEndpoint(rows,keys[0],false),t('09:30'));
+assert.equal(suggestedEndpoint(rows,keys[2],true),t('12:00'));
+let p=suggestPlannedStops(rows,keys,t('09:30'),t('12:00'));
+assert.deepEqual(p,[{key:keys[0],arrivalAt:null,departureAt:t('09:30')},{key:keys[1],arrivalAt:t('10:00'),departureAt:t('10:00')},{key:keys[2],arrivalAt:t('12:00'),departureAt:null}]);
+assert.deepEqual(plannedStopErrors(p),{});
+let changed=suggestPlannedStops(rows,keys,t('09:30'),t('12:00'),[],{[keys[1]]:{arrivalAt:t('10:15'),departureAt:t('10:30')}});
+assert.deepEqual(plannedStopErrors(changed),{});
+assert.equal(plannedStopErrors(suggestPlannedStops(rows,keys,t('10:30'),t('12:00')))[keys[1]+':arrivalAt'],'order');
+assert.equal(plannedStopErrors(suggestPlannedStops(rows,keys,t('09:30'),t('12:00'),[],{[keys[1]]:{arrivalAt:t('10:30'),departureAt:t('10:15')}}))[keys[1]+':departureAt'],'order');
+assert.equal(plannedStopErrors(suggestPlannedStops(rows,['name:st','name:waypoint','name:q7'],t('09:30'),t('12:00')))['name:waypoint:arrivalAt'],'required');
+assert.deepEqual(plannedStopErrors(suggestPlannedStops(rows,keys,t('09:30'),t('12:00'),changed)),{});
+assert.equal(plannedStopErrors(suggestPlannedStops(rows,keys,t('09:30'),t('10:00')))[keys[2]+':arrivalAt'],'order');
+console.log('PASS: 3-stop suggestions, overrides, conflicts, missing waypoint times, endpoints and legacy saved plan.');

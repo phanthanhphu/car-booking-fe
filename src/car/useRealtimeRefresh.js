@@ -1,7 +1,7 @@
 import {useEffect,useRef} from 'react';
 import {DATA_EVENT,relevant} from './realtime.js';
 import {createRefreshQueue} from './stableRefresh';
-export function useRealtimeRefresh(loader,{pause=false,types,pollMs=30000,enabled=true}={}){
+export function useRealtimeRefresh(loader,{pause=false,types,pollMs=15000,enabled=true}={}){
   const latest=useRef(loader), paused=useRef(pause), filter=useRef(types), pending=useRef(false), queue=useRef(null);
   latest.current=loader;paused.current=pause;filter.current=types;
   useEffect(()=>{
