@@ -1,8 +1,8 @@
 import { immediateAssignmentLink } from './dispatchRequestFlow.js';
 import {TripTimelineAction} from "./TripTimelineDrawer";
 import { formatDate } from '../utils/date.js';
-import { canCreateBooking } from '../auth/roles.js';
-import { t as uiText, locale, useLanguage } from '../i18n/language';
+import { canCreateBooking, canViewAllDashboard } from '../auth/roles.js';
+import { t as uiText, tr, locale, useLanguage } from '../i18n/language';
 import { useStableLoad } from './useStableLoad';
 import CalendarEvent from './CalendarEvent';
 import VehiclePhoto from './VehiclePhoto';
@@ -30,6 +30,7 @@ export default function CarCalendarPage() {
 
   const { user } = useAuth();
   const canCreate = canCreateBooking(user);
+  const viewAll = canViewAllDashboard(user);
   const [params, setParams] = useSearchParams();
   const navigate=useNavigate();
   const [start, setStart] = useState(() => weekStart(dateKey(new Date())));
@@ -64,7 +65,12 @@ export default function CarCalendarPage() {
     setCreateSlot(null); setSuccess(saved?.status==='APPROVED'?'Your car request was submitted and is awaiting vehicle assignment.':saved?.status==='PENDING_APPROVAL'?'Your request was submitted to your Manager for approval.':'Car request submitted successfully.'); refresh();
   }
   return <Box className="desktop-workspace">
-    <CarTitle title={uiText("Car Calendar")} subtitle={canCreate ? uiText("View the shared calendar or select a time to request a car.") : uiText("View the company car calendar.")} action={<Stack direction="row" gap={1}><ReloadButton onClick={refresh} loading={loading||refreshing}/>{canCreate && <Button variant="contained" size="small" startIcon={<AddRounded/>} onClick={() => { const slot = nextSlot(); setStart(weekStart(dateKey(slot))); openSlot(slot); }}>{uiText("New Car Request")}</Button>}</Stack>}/>
+    <CarTitle
+      title={viewAll ? uiText("Car Calendar") : tr("My Car Calendar", "Lịch đặt xe của tôi")}
+      subtitle={viewAll
+        ? (canCreate ? tr("View the company car calendar or select a time to request a car.", "Xem lịch đặt xe chung hoặc chọn khung giờ để đặt xe.") : tr("View the company car calendar.", "Xem lịch đặt xe toàn công ty."))
+        : (canCreate ? tr("View your car calendar or select a time to request a car.", "Xem lịch đặt xe của bạn hoặc chọn khung giờ để đặt xe.") : tr("View your car calendar.", "Xem lịch đặt xe của bạn."))}
+      action={<Stack direction="row" gap={1}><ReloadButton onClick={refresh} loading={loading||refreshing}/>{canCreate && <Button variant="contained" size="small" startIcon={<AddRounded/>} onClick={() => { const slot = nextSlot(); setStart(weekStart(dateKey(slot))); openSlot(slot); }}>{uiText("New Car Request")}</Button>}</Stack>}/>
     
     <Message error={error} success={success}/>
     <CarPanel sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>

@@ -25,6 +25,7 @@ import PageHeader from '../components/PageHeader';
 import DataTable from '../components/DataTable';
 import { formatDateTime } from '../utils/date';
 import { useAuth } from '../context/AuthContext';
+import { canManageCars } from '../auth/roles.js';
 import { carApi, CarStatus, statusLabels, Message, ReloadButton, useCarLoad } from './CarShared';
 
 const statusOptions = Object.entries(statusLabels).filter(([key])=>key!=='DISPATCH_DRAFT').map(([value, label]) => ({ value, label }));
@@ -67,7 +68,8 @@ export default function MyCarBookingsPage() {
   const location = useLocation();
   const { user, isReadOnly, canCreateBooking } = useAuth();
   const readOnly = isReadOnly || user?.role === 'VIEWER';
-  const { rows, loading, refreshing, error, setError, refresh } = useCarLoad('/car-bookings/mine', {pollMs:5000});
+  const canManageFleet = canManageCars(user);
+  const { rows, loading, refreshing, error, setError, refresh } = useCarLoad(canManageFleet ? '/car-bookings/admin' : '/car-bookings/mine', {pollMs:5000});
   const sharedLoad=useCarLoad('/car-bookings/shared');
   const sharedData=useMemo(()=>(Array.isArray(sharedLoad.rows)?sharedLoad.rows:[]).map(row=>({...row,sharedReadOnly:true,route:route(row),vehicle:vehicle(row),driver:(row.dispatchApprovalPending||row.dispatchDraft)?'-':row.assignedDriverName||'-'})),[sharedLoad.rows]);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -78,7 +80,7 @@ export default function MyCarBookingsPage() {
   const submitLock = useRef(false);
   const [actionError, setActionError] = useState('');
   const [success, setSuccess] = useState(location.state?.submitted ? 'Your request was submitted to your Manager. Email will be sent when SMTP is configured.' : '');
-  const data = useMemo(() => (Array.isArray(rows) ? rows : []).map((row) => ({ ...row, displayStatus: myRequestDisplayStatus(row), route: route(row), vehicle: vehicle(row), vehicleFilter: (row.dispatchApprovalPending||row.dispatchDraft)?'__unassigned__':row.vehicleId || row.assignedVehiclePlate || (vehicle(row) === '-' ? '__unassigned__' : vehicle(row)), driver: (row.dispatchApprovalPending||row.dispatchDraft)?'-':row.assignedDriverName || '-' })), [rows]);
+  const data = useMemo(() => (Array.isArray(rows) ? rows : []).map((row) => ({ ...row, ownerFilter: row.requesterId === user?.id ? 'MINE' : 'OTHERS', displayStatus: myRequestDisplayStatus(row), route: route(row), vehicle: vehicle(row), vehicleFilter: (row.dispatchApprovalPending||row.dispatchDraft)?'__unassigned__':row.vehicleId || row.assignedVehiclePlate || (vehicle(row) === '-' ? '__unassigned__' : vehicle(row)), driver: (row.dispatchApprovalPending||row.dispatchDraft)?'-':row.assignedDriverName || '-' })), [rows, user?.id]);
   const vehicleOptions = useMemo(() => [...new Map(data.map((row) => [row.vehicleFilter, { value: row.vehicleFilter, label: row.vehicle === '-' ? 'Not assigned' : row.vehicle }])).values()].sort((a,b) => a.label.localeCompare(b.label)), [data]);
   const upcoming=data.filter(r=>!r.dispatchApprovalPending&&!r.dispatchDraft&&['ASSIGNED','IN_PROGRESS'].includes(r.status)).sort((a,b)=>companyInstant(a.pickupAt)-companyInstant(b.pickupAt)).filter(r=>r.status==='IN_PROGRESS'||companyInstant(r.returnAt)>Date.now());
   const view = data.find((row) => row.id === viewId)||sharedData.find(row=>row.id===viewId);
@@ -130,14 +132,17 @@ export default function MyCarBookingsPage() {
   const actionIcons = (row) => <TableActions>
     <Tooltip title={uiText("View")}><IconButton aria-label={uiText("View request")} size="small" onClick={() => setViewId(row.id)}><VisibilityOutlined sx={{ fontSize: 17 }}/></IconButton></Tooltip>
     {!readOnly && canEditMyRequest(row,user) && <Tooltip title={uiText("Edit request")}><IconButton aria-label={uiText("Edit request")} size="small" disabled={busy} onClick={()=>openEdit(row)}><EditOutlined sx={{fontSize:17}}/></IconButton></Tooltip>}
-    {!readOnly && hasProposal(row) && <>
+    {!readOnly && row.requesterId === user?.id && hasProposal(row) && <>
       <Tooltip title={uiText("Accept proposed time")}><IconButton aria-label={uiText("Accept proposed time")} size="small" color="success" onClick={() => openAction(row, 'accept-proposal')}><CheckOutlined sx={{ fontSize: 17 }}/></IconButton></Tooltip>
       <Tooltip title={uiText("Decline proposed time")}><IconButton aria-label={uiText("Decline proposed time")} size="small" color="warning" onClick={() => openAction(row, 'decline-proposal')}><CloseOutlined sx={{ fontSize: 17 }}/></IconButton></Tooltip>
     </>}
     <MoreActions items={[!readOnly&&cancelAllowed(row)&&{label:uiText('Cancel request'),danger:true,disabled:busy,onClick:()=>openAction(row,'cancel')} ]}/>
   </TableActions>;
   return <Box className="desktop-workspace">
-    <PageHeader title={readOnly?uiText("My Car Requests (read-only)"):uiText("My Car Requests")} subtitle={readOnly ? uiText("Your car request history (read-only)") : uiText("Complete list of your car booking requests")} actions={<Stack direction="row" spacing={1}><ReloadButton onClick={()=>{void refresh();void sharedLoad.refresh();}} loading={loading||refreshing||sharedLoad.loading||sharedLoad.refreshing}/>{!readOnly && canCreateBooking && <Button variant="contained" size="small" startIcon={<AddOutlined/>} onClick={() => navigate('/car-calendar?new=1')}>{uiText("New Request")}</Button>}</Stack>}/>
+    <PageHeader
+      title={canManageFleet ? tr('Car Requests', 'Danh sách yêu cầu đặt xe') : (readOnly ? uiText("My Car Requests (read-only)") : uiText("My Car Requests"))}
+      subtitle={canManageFleet ? tr('All company car booking requests. Filter by scope to view only your own requests.', 'Toàn bộ yêu cầu đặt xe của công ty. Chọn bộ lọc Phạm vi để xem riêng yêu cầu của bạn.') : (readOnly ? uiText("Your car request history (read-only)") : uiText("Complete list of your car booking requests"))}
+      actions={<Stack direction="row" spacing={1}><ReloadButton onClick={()=>{void refresh();void sharedLoad.refresh();}} loading={loading||refreshing||sharedLoad.loading||sharedLoad.refreshing}/>{!readOnly && canCreateBooking && <Button variant="contained" size="small" startIcon={<AddOutlined/>} onClick={() => navigate('/car-calendar?new=1')}>{uiText("New Request")}</Button>}</Stack>}/>
     <Message error={error} success={success}/>
     <Tabs value={tripTab} onChange={(_,v)=>setTripTab(v)} sx={{flexShrink:0}}><Tab label={uiText("All Legs")}/><Tab label={`${uiText("Upcoming")} (${upcoming.length})`}/><Tab label={`${tr("Shared Trips","Chuyến đi chung")} (${sharedData.length})`}/></Tabs>
     {tripTab===1&&<MainCard content={false} sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
@@ -153,11 +158,16 @@ export default function MyCarBookingsPage() {
       ]}/>
     </MainCard>}
     {tripTab===0&&<MainCard content={false} sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
-      <DataTable loading={loading} rows={data} tableMinWidth={1500} fixedLayout
-        searchFields={[{ key: 'route', label: 'Route' }, { key: 'purpose', label: 'Purpose' }]}
-        filters={[{ key: 'displayStatus', label: 'Statuses', options: statusOptions, width: 175 }, { key: 'vehicleFilter', label: 'Cars', options: vehicleOptions, width: 175 }]}
+      <DataTable loading={loading} rows={data} tableMinWidth={canManageFleet ? 1630 : 1500} fixedLayout
+        searchFields={canManageFleet ? [{ key: 'route', label: 'Route' }, { key: 'purpose', label: 'Purpose' }, { key: 'requesterName', label: 'Requester' }] : [{ key: 'route', label: 'Route' }, { key: 'purpose', label: 'Purpose' }]}
+        filters={[
+          ...(canManageFleet ? [{ key: 'ownerFilter', label: tr('Scope', 'Phạm vi'), options: [{ value: 'MINE', label: tr('My requests', 'Yêu cầu của tôi') }, { value: 'OTHERS', label: tr('Other users', 'Người dùng khác') }], width: 165 }] : []),
+          { key: 'displayStatus', label: 'Statuses', options: statusOptions, width: 175 },
+          { key: 'vehicleFilter', label: 'Cars', options: vehicleOptions, width: 175 }
+        ]}
         columns={[
           { key: 'route', label: 'Route', render: (row) => <Box sx={{minWidth:0}}><Button variant="text" size="small" onClick={() => setViewId(row.id)} sx={{ p: 0, width:'100%', minWidth:0, textAlign:'left', justifyContent:'flex-start', textTransform:'none' }}><TableRoute pickup={row.pickupLocation} destination={row.destination}/></Button><TableRouteMeta leg={uiText(journeyLegLabel(row))} /></Box> },
+          ...(canManageFleet ? [{ key: 'requesterName', label: 'Requester', width: 130, cellSx: { overflowWrap: 'break-word' } }] : []),
           {key:"purpose",label:"Reason / Purpose",width:165,render:row=><PurposeCell value={row.purpose}/>},
           { key: 'vehicle', label: 'Car', width:100, cellSx:{overflowWrap:'break-word'} },
           { key: 'driver', label: 'Driver', width:100, cellSx:{overflowWrap:'break-word'} },

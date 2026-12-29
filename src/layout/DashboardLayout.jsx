@@ -1,4 +1,4 @@
-import { canManageCars, canReviewCars } from '../auth/roles.js';
+import { canManageCars, canReviewCars, canViewAllDashboard } from '../auth/roles.js';
 import { t as uiText, tr, roleLabel, useLanguage } from '../i18n/language';
 import './DesktopWorkspace.css';
 import LanguageSwitch from '../i18n/LanguageSwitch';
@@ -51,8 +51,15 @@ export default function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const canManageFleet = canManageCars(user); // menu grouping only; sidebar appearance is shared across all roles
+  const viewAllDashboard = canViewAllDashboard(user);
   const drawerOpen = downLG ? mobileOpen : open;
   const meta = pageMeta[location.pathname] || ['Workspace', 'Car Booking System'];
+  const navTitle = (path, fallback) => {
+    if (!viewAllDashboard && path === '/dashboard') return tr('My Overview', 'Tổng quan của tôi');
+    if (!viewAllDashboard && path === '/car-calendar') return tr('My Car Calendar', 'Lịch đặt xe của tôi');
+    if (canManageFleet && path === '/my-car-bookings') return tr('Car Requests', 'Yêu cầu đặt xe');
+    return uiText(fallback);
+  };
   const bookingItems = useMemo(() => items.filter((x) => x.section === 'Booking' && (!x.roles || x.roles.includes(user?.role))), [user?.role]);
   const managementItems = useMemo(() => items.filter(x => x.section === 'Management' && (x.path === '/manager-approvals' ? canReviewCars(user) : x.roles?.includes(user?.role))), [user]);
   const adminItems = useMemo(() => items.filter((x) => x.section === 'Admin' && x.roles?.includes(user?.role)), [user?.role]);
@@ -60,14 +67,15 @@ export default function DashboardLayout() {
   const navItem = (item) => {
     const Icon = item.icon;
     const selected = location.pathname === item.path;
+    const label = navTitle(item.path, item.title);
     return (
-      <Tooltip key={item.path} title={!drawerOpen ? uiText(item.title) : ''} placement="right">
+      <Tooltip key={item.path} title={!drawerOpen ? label : ''} placement="right">
         <ListItemButton
           component={NavLink}
           to={item.path}
           selected={selected}
           aria-current={selected ? 'page' : undefined}
-          aria-label={uiText(item.title)}
+          aria-label={label}
           onClick={() => downLG && setMobileOpen(false)}
           sx={{
             minHeight: drawerOpen ? 34 : 36,
@@ -90,7 +98,7 @@ export default function DashboardLayout() {
           <ListItemIcon sx={{ minWidth: drawerOpen ? 31 : 0, color: selected ? '#FFFFFF' : '#C3D6E2', justifyContent: 'center' }}>
             <Icon sx={{ fontSize: drawerOpen ? 19 : 21 }} />
           </ListItemIcon>
-          {drawerOpen ? <ListItemText primary={uiText(item.title)} primaryTypographyProps={{ noWrap: false, sx:{lineHeight:1.25,overflowWrap:"anywhere"}, fontSize: '0.82rem', fontWeight: selected ? 650 : 500 }} /> : null}
+          {drawerOpen ? <ListItemText primary={label} primaryTypographyProps={{ noWrap: false, sx:{lineHeight:1.25,overflowWrap:"anywhere"}, fontSize: '0.82rem', fontWeight: selected ? 650 : 500 }} /> : null}
         </ListItemButton>
       </Tooltip>
     );
@@ -206,7 +214,7 @@ export default function DashboardLayout() {
             <MenuRounded sx={{ fontSize: 20 }} />
           </IconButton>
           <Stack spacing={0.1} sx={{ flex: 1, minWidth: 0 }}>
-            <Typography sx={{ color: '#1E3A52', fontSize: '1rem', fontWeight: 650, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{uiText(meta[0])}</Typography>
+            <Typography sx={{ color: '#1E3A52', fontSize: '1rem', fontWeight: 650, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{navTitle(location.pathname, meta[0])}</Typography>
           </Stack>
           <LanguageSwitch/>
           <Tooltip title={unreadNotificationCount > 0 ? tr(`${unreadNotificationCount} unread notification${unreadNotificationCount > 1 ? "s" : ""}`,`${unreadNotificationCount} thông báo chưa đọc`) : uiText("Notifications")}>
