@@ -5,8 +5,33 @@ export const DEFAULT_POLICY_RATES = {
   blockHours: 6,
   zone1Rate: 60000,
   zone2Rate: 65000,
-  zone3Rate: 80000
+  zone3Rate: 80000,
+  zoneRates: [
+    { zone: 1, rate: 60000 },
+    { zone: 2, rate: 65000 },
+    { zone: 3, rate: 80000 }
+  ]
 };
+
+export function policyZoneRates(source) {
+  if (Array.isArray(source?.zoneRates)) {
+    return source.zoneRates
+      .map((z) => ({ zone: Number(z.zone), rate: Number(z.rate) }))
+      .filter((z) => Number.isInteger(z.zone) && z.zone >= 1 && Number.isFinite(z.rate) && z.rate >= 0)
+      .sort((a, b) => a.zone - b.zone);
+  }
+  return [
+    { zone: 1, rate: Number.isFinite(source?.zone1Rate) ? source.zone1Rate : DEFAULT_POLICY_RATES.zone1Rate },
+    { zone: 2, rate: Number.isFinite(source?.zone2Rate) ? source.zone2Rate : DEFAULT_POLICY_RATES.zone2Rate },
+    { zone: 3, rate: Number.isFinite(source?.zone3Rate) ? source.zone3Rate : DEFAULT_POLICY_RATES.zone3Rate }
+  ];
+}
+
+export function zoneRateFor(zone, source) {
+  if (!Number.isInteger(zone) || zone <= 0) return 0;
+  const match = policyZoneRates(source).find((z) => z.zone === zone);
+  return match ? match.rate : 0;
+}
 
 export const PROVINCE_ZONES = [
   { province: 'Sóc Trăng', zone: 0, aliases: ['soc trang', 'bsl'] },
@@ -46,6 +71,20 @@ export const EXPENSE_FIELDS = [
   { key: 'fuelLiters', vi: 'Số lít xăng/dầu', en: 'Fuel liters', step: '0.01' }
 ];
 
+export function parseVndInput(raw) {
+  const digits = String(raw ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  return String(Number(digits));
+}
+
+export function formatVndInput(value) {
+  if (value === '' || value === null || value === undefined) return '';
+  const digits = String(value).replace(/\D/g, '');
+  if (!digits) return '';
+  const num = Number(digits);
+  return Number.isFinite(num) ? new Intl.NumberFormat('vi-VN').format(num) : '';
+}
+
 export function asciiName(value) {
   return String(value ?? '')
     .trim()
@@ -60,15 +99,12 @@ const norm = (value) => asciiName(value).toLowerCase().replace(/\s+/g, ' ');
 export function findPolicyForDate(date, policies = []) {
   if (!policies?.length) return null;
   const day = date ? dateKey(date) : '';
-  if (day) {
-    const matched = policies.find((p) => {
-      const from = String(p.effectiveFrom || '').slice(0, 10);
-      const to = p.effectiveTo ? String(p.effectiveTo).slice(0, 10) : '9999-12-31';
-      return from && day >= from && day <= to;
-    });
-    if (matched) return matched;
-  }
-  return policies[0] || null;
+  if (!day) return policies[0] || null;
+  return policies.find((p) => {
+    const from = String(p.effectiveFrom || '').slice(0, 10);
+    const to = p.effectiveTo ? String(p.effectiveTo).slice(0, 10) : '9999-12-31';
+    return from && day >= from && day <= to;
+  }) || null;
 }
 
 export function inferZone(text, policy = null) {
@@ -179,10 +215,7 @@ export function calcAllowanceSummary(trip, expenses) {
   const endMs = trip?.end instanceof Date ? trip.end.getTime() : NaN;
   const valid = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs;
   const blockHours = Number(trip?.blockHours) > 0 ? Number(trip.blockHours) : DEFAULT_POLICY_RATES.blockHours;
-  const z1 = Number.isFinite(trip?.zone1Rate) ? trip.zone1Rate : DEFAULT_POLICY_RATES.zone1Rate;
-  const z2 = Number.isFinite(trip?.zone2Rate) ? trip.zone2Rate : DEFAULT_POLICY_RATES.zone2Rate;
-  const z3 = Number.isFinite(trip?.zone3Rate) ? trip.zone3Rate : DEFAULT_POLICY_RATES.zone3Rate;
-  const unit = trip?.zone === 1 ? z1 : trip?.zone === 2 ? z2 : trip?.zone === 3 ? z3 : 0;
+  const unit = zoneRateFor(trip?.zone, trip);
   let days = null;
   let blocks = 0;
   if (valid) {

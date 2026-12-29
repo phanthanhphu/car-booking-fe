@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton, MenuItem, Stack, Table, TableBody, TableCell, TableContainer,
+  IconButton, InputAdornment, MenuItem, Stack, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TextField, Tooltip, Typography
 } from '@mui/material';
 import AddRounded from '@mui/icons-material/AddRounded';
@@ -13,21 +13,20 @@ import { formatDate } from '../utils/date.js';
 import CompanyDateField from '../components/CompanyDateField';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { carApi } from './CarShared';
-import { DEFAULT_POLICY_RATES, PROVINCE_ZONES, ZONE_OPTIONS } from './allowanceZones.js';
+import { DEFAULT_POLICY_RATES, PROVINCE_ZONES, policyZoneRates, formatVndInput, parseVndInput } from './allowanceZones.js';
 
 const fmtMoney = (n) => new Intl.NumberFormat('vi-VN').format(Number(n) || 0);
 const defaultProvinceRows = () => PROVINCE_ZONES.map((p) => ({ province: p.province, zone: p.zone }));
 
 function makeInitialForm(source, isNew) {
+  const rates = policyZoneRates(source).map((z) => ({ zone: z.zone, rate: String(z.rate) }));
   if (!source) {
     return {
       name: '',
       effectiveFrom: '',
       effectiveTo: '',
       blockHours: String(DEFAULT_POLICY_RATES.blockHours),
-      zone1Rate: String(DEFAULT_POLICY_RATES.zone1Rate),
-      zone2Rate: String(DEFAULT_POLICY_RATES.zone2Rate),
-      zone3Rate: String(DEFAULT_POLICY_RATES.zone3Rate),
+      zoneRates: rates,
       provinces: defaultProvinceRows()
     };
   }
@@ -36,9 +35,7 @@ function makeInitialForm(source, isNew) {
     effectiveFrom: isNew ? '' : String(source.effectiveFrom || '').slice(0, 10),
     effectiveTo: isNew ? '' : String(source.effectiveTo || '').slice(0, 10),
     blockHours: String(source.blockHours ?? DEFAULT_POLICY_RATES.blockHours),
-    zone1Rate: String(source.zone1Rate ?? DEFAULT_POLICY_RATES.zone1Rate),
-    zone2Rate: String(source.zone2Rate ?? DEFAULT_POLICY_RATES.zone2Rate),
-    zone3Rate: String(source.zone3Rate ?? DEFAULT_POLICY_RATES.zone3Rate),
+    zoneRates: rates,
     provinces: (source.provinces?.length ? source.provinces : defaultProvinceRows()).map((p) => ({
       province: p.province,
       zone: p.zone
@@ -78,6 +75,37 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
     setSuccess('');
   }
 
+  function addZoneRate() {
+    setForm((f) => {
+      const used = new Set(f.zoneRates.map((z) => z.zone));
+      let nextZone = 1;
+      while (used.has(nextZone) && nextZone <= 20) nextZone += 1;
+      if (nextZone > 20) return f;
+      const lastRate = f.zoneRates.length ? Number(f.zoneRates[f.zoneRates.length - 1].rate) || 0 : 60000;
+      return {
+        ...f,
+        zoneRates: [...f.zoneRates, { zone: nextZone, rate: String(lastRate) }].sort((a, b) => a.zone - b.zone)
+      };
+    });
+  }
+
+  function updateZoneRate(zone, value) {
+    setForm((f) => ({
+      ...f,
+      zoneRates: f.zoneRates.map((z) => (z.zone === zone ? { ...z, rate: value } : z))
+    }));
+  }
+
+  function removeZoneRate(zone) {
+    if (form.zoneRates.length <= 1) return;
+    setForm((f) => ({
+      ...f,
+      zoneRates: f.zoneRates.filter((z) => z.zone !== zone),
+      provinces: f.provinces.map((p) => (p.zone === zone ? { ...p, zone: 0 } : p))
+    }));
+    if (Number(newZone) === zone) setNewZone('0');
+  }
+
   function addProvinceRow() {
     const prov = newProvince.trim().replace(/\s+/g, ' ');
     if (!prov) return;
@@ -106,9 +134,7 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
     if (busy) return;
     setDialogError('');
     const blockHours = Number(form.blockHours);
-    const zone1Rate = Number(form.zone1Rate);
-    const zone2Rate = Number(form.zone2Rate);
-    const zone3Rate = Number(form.zone3Rate);
+    const parsedZones = form.zoneRates.map((z) => ({ zone: Number(z.zone), rate: Number(z.rate) }));
     if (!form.name.trim() || !form.effectiveFrom) {
       setDialogError(tr('Policy name and start date are required.', 'Vui lòng nhập tên quy chế và ngày bắt đầu hiệu lực.'));
       return;
@@ -121,7 +147,7 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
       setDialogError(tr('Hours per block must be 1 to 24.', 'Số giờ/khối phải từ 1 đến 24.'));
       return;
     }
-    if ([zone1Rate, zone2Rate, zone3Rate].some((n) => !Number.isFinite(n) || n < 0)) {
+    if (!parsedZones.length || parsedZones.some((z) => !Number.isFinite(z.rate) || z.rate < 0)) {
       setDialogError(tr('Zone rates must be non-negative numbers.', 'Đơn giá Zone phải là số không âm.'));
       return;
     }
@@ -129,6 +155,7 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
       setDialogError(tr('At least one province mapping is required.', 'Cần ít nhất 1 tỉnh trong bảng quy đổi.'));
       return;
     }
+    const rateMap = new Map(parsedZones.map((z) => [z.zone, z.rate]));
     setBusy(true);
     try {
       const payload = {
@@ -136,9 +163,10 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
         effectiveFrom: form.effectiveFrom,
         effectiveTo: form.effectiveTo || null,
         blockHours,
-        zone1Rate,
-        zone2Rate,
-        zone3Rate,
+        zone1Rate: rateMap.get(1) ?? 0,
+        zone2Rate: rateMap.get(2) ?? 0,
+        zone3Rate: rateMap.get(3) ?? 0,
+        zoneRates: parsedZones,
         provinces: form.provinces,
         autoClosePrevious: editing.id === null
       };
@@ -196,8 +224,8 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
         </Button>
       </Stack>
 
-      {(error || loadError) && <Alert severity="error" sx={{ mb: 0.75 }}>{error || loadError}</Alert>}
-      {success && <Alert severity="success" sx={{ mb: 0.75 }}>{success}</Alert>}
+      {(error || loadError) && <Alert severity="error" sx={{ mb: 0.75 }}>{uiText(error || loadError)}</Alert>}
+      {success && <Alert severity="success" sx={{ mb: 0.75 }}>{uiText(success)}</Alert>}
 
       <TableContainer className="desktop-data-body" sx={{ border: '1px solid #D9E1E8', borderRadius: '4px', overflowX: 'auto' }}>
         <Table stickyHeader size="small" sx={{
@@ -211,9 +239,7 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
               <TableCell>{tr('Policy name', 'Tên quy chế / Kỳ áp dụng')}</TableCell>
               <TableCell sx={{ width: 215 }}>{tr('Effective period', 'Thời gian hiệu lực')}</TableCell>
               <TableCell align="center" sx={{ width: 95 }}>{tr('Block', 'Khối giờ')}</TableCell>
-              <TableCell align="right" sx={{ width: 105 }}>Zone 1</TableCell>
-              <TableCell align="right" sx={{ width: 105 }}>Zone 2</TableCell>
-              <TableCell align="right" sx={{ width: 105 }}>Zone 3</TableCell>
+              <TableCell>{tr('Zone rates (VND / block)', 'Đơn giá các Zone (VNĐ / khối)')}</TableCell>
               <TableCell align="center" sx={{ width: 105 }}>{tr('Provinces', 'Số tỉnh')}</TableCell>
               <TableCell align="right" sx={{ width: 155 }}>{uiText('Actions')}</TableCell>
             </TableRow>
@@ -221,7 +247,7 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
           <TableBody>
             {!policies.length && (
               <TableRow>
-                <TableCell colSpan={9} align="center" sx={{ py: 3, color: 'text.secondary' }}>
+                <TableCell colSpan={7} align="center" sx={{ py: 3, color: 'text.secondary' }}>
                   {loading ? uiText('Loading...') : tr('No allowance policies configured.', 'Chưa có kỳ cấu hình nào.')}
                 </TableCell>
               </TableRow>
@@ -239,9 +265,15 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
                   </Typography>
                 </TableCell>
                 <TableCell align="center">{p.blockHours}h</TableCell>
-                <TableCell align="right">{fmtMoney(p.zone1Rate)}đ</TableCell>
-                <TableCell align="right">{fmtMoney(p.zone2Rate)}đ</TableCell>
-                <TableCell align="right">{fmtMoney(p.zone3Rate)}đ</TableCell>
+                <TableCell>
+                  <Stack direction="row" flexWrap="wrap" gap={0.5}>
+                    {policyZoneRates(p).map((z) => (
+                      <Chip key={z.zone} size="small" variant="outlined"
+                        label={`Zone ${z.zone}: ${fmtMoney(z.rate)}đ`}
+                        sx={{ height: 22, fontSize: '.74rem', fontWeight: 600 }} />
+                    ))}
+                  </Stack>
+                </TableCell>
                 <TableCell align="center">{p.provinces?.length || 0}</TableCell>
                 <TableCell align="right">
                   <Stack direction="row" spacing={0.25} justifyContent="flex-end">
@@ -279,7 +311,7 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
           </DialogTitle>
           <DialogContent dividers>
             <Stack spacing={1.5}>
-              {dialogError && <Alert severity="error">{dialogError}</Alert>}
+              {dialogError && <Alert severity="error">{uiText(dialogError)}</Alert>}
               {editing?.id === null && (
                 <Alert severity="info">
                   {tr(
@@ -302,21 +334,38 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
                   value={form.blockHours} inputProps={{ min: 1, max: 24, step: 1 }}
                   onChange={(e) => setForm((f) => ({ ...f, blockHours: e.target.value }))} sx={{ width: { xs: '100%', sm: 145 } }} />
               </Stack>
-              <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.25}>
-                <TextField size="small" required type="number" fullWidth label={tr('Zone 1 rate (VND / block)', 'Đơn giá Zone 1 (VNĐ / khối)')}
-                  value={form.zone1Rate} inputProps={{ min: 0, step: 1000 }}
-                  onChange={(e) => setForm((f) => ({ ...f, zone1Rate: e.target.value }))} />
-                <TextField size="small" required type="number" fullWidth label={tr('Zone 2 rate (VND / block)', 'Đơn giá Zone 2 (VNĐ / khối)')}
-                  value={form.zone2Rate} inputProps={{ min: 0, step: 1000 }}
-                  onChange={(e) => setForm((f) => ({ ...f, zone2Rate: e.target.value }))} />
-                <TextField size="small" required type="number" fullWidth label={tr('Zone 3 rate (VND / block)', 'Đơn giá Zone 3 (VNĐ / khối)')}
-                  value={form.zone3Rate} inputProps={{ min: 0, step: 1000 }}
-                  onChange={(e) => setForm((f) => ({ ...f, zone3Rate: e.target.value }))} />
-              </Stack>
+              <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, p: 1.25 }}>
+                <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} sx={{ mb: 1 }}>
+                  <Typography variant="subtitle2" fontWeight={700}>
+                    {tr('Zone rates (VND / block)', 'Đơn giá theo Zone (VNĐ / khối)')} ({form.zoneRates.length})
+                  </Typography>
+                  <Button size="small" variant="outlined" startIcon={<AddRounded />} disabled={busy || form.zoneRates.length >= 20} onClick={addZoneRate}>
+                    {tr('Add Zone', 'Thêm Zone')}
+                  </Button>
+                </Stack>
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 1.25 }}>
+                  {form.zoneRates.map((z) => (
+                    <Stack key={z.zone} direction="row" alignItems="center" gap={0.5}>
+                      <TextField size="small" required type="text" fullWidth
+                        label={tr(`Zone ${z.zone} rate (VND / block)`, `Đơn giá Zone ${z.zone} (VNĐ / khối)`)}
+                        value={formatVndInput(z.rate)} inputProps={{ inputMode: 'numeric' }}
+                        InputProps={{ endAdornment: <InputAdornment position="end"><Typography variant="caption" color="text.secondary" fontWeight={600}>{tr('VND', 'VNĐ')}</Typography></InputAdornment> }}
+                        onChange={(e) => updateZoneRate(z.zone, parseVndInput(e.target.value))} />
+                      {form.zoneRates.length > 1 && z.zone > 3 && (
+                        <Tooltip title={tr(`Remove Zone ${z.zone}`, `Xóa Zone ${z.zone}`)}>
+                          <IconButton size="small" color="error" onClick={() => removeZoneRate(z.zone)}>
+                            <DeleteOutlineOutlined fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                    </Stack>
+                  ))}
+                </Box>
+              </Box>
 
               <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, p: 1.25 }}>
                 <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
-                  {tr('Province → Zone mapping (DATA)', 'Bảng quy đổi Tỉnh → Khu vực (DATA)')} ({form.provinces.length})
+                  {tr('Province → Zone mapping', 'Bảng phân vùng Tỉnh / Thành → Khu vực (Zone)')} ({form.provinces.length})
                 </Typography>
                 <Stack direction={{ xs: 'column', sm: 'row' }} gap={1} sx={{ mb: 1 }}>
                   <TextField size="small" fullWidth label={tr('Add province', 'Thêm tỉnh / thành phố')}
@@ -324,8 +373,13 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
                     onChange={(e) => setNewProvince(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addProvinceRow(); } }} />
                   <TextField size="small" select label="Zone" value={newZone}
-                    onChange={(e) => setNewZone(e.target.value)} sx={{ width: { xs: '100%', sm: 210 } }}>
-                    {ZONE_OPTIONS.map((o) => <MenuItem key={o.value} value={String(o.value)}>{tr(o.en, o.vi)}</MenuItem>)}
+                    onChange={(e) => setNewZone(e.target.value)} sx={{ width: { xs: '100%', sm: 230 } }}>
+                    <MenuItem value="0">{tr('Zone 0 (Local — 0 VND)', 'Zone 0 (Nội tỉnh — 0đ)')}</MenuItem>
+                    {form.zoneRates.map((z) => (
+                      <MenuItem key={z.zone} value={String(z.zone)}>
+                        {tr(`Zone ${z.zone} (${fmtMoney(z.rate)} / ${form.blockHours || 6}h)`, `Zone ${z.zone} (${fmtMoney(z.rate)}đ / ${form.blockHours || 6}h)`)}
+                      </MenuItem>
+                    ))}
                   </TextField>
                   <Button variant="outlined" size="small" startIcon={<AddRounded />} onClick={addProvinceRow} sx={{ flexShrink: 0 }}>
                     {tr('Add', 'Thêm')}
@@ -350,7 +404,10 @@ export default function AllowanceDataTab({ policies = [], loading, error: loadEr
                             <TextField size="small" select fullWidth value={String(row.zone)}
                               sx={{ '& .MuiInputBase-input': { py: 0.4, fontSize: '.78rem' } }}
                               onChange={(e) => updateProvinceZone(i, e.target.value)}>
-                              {ZONE_OPTIONS.map((o) => <MenuItem key={o.value} value={String(o.value)}>{`Zone ${o.value}`}</MenuItem>)}
+                              <MenuItem value="0">Zone 0</MenuItem>
+                              {form.zoneRates.map((z) => (
+                                <MenuItem key={z.zone} value={String(z.zone)}>{`Zone ${z.zone}`}</MenuItem>
+                              ))}
                             </TextField>
                           </TableCell>
                           <TableCell align="right">

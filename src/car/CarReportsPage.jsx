@@ -116,7 +116,7 @@ export default function CarReportsPage() {
       <Tabs value={tab} onChange={(_,v)=>setTab(v)} sx={{borderBottom:'1px solid',borderColor:'divider',mb:.5,flexShrink:0}}>
         <Tab label={tr('Trip Statistics','Thống kê chuyến đi')}/>
         <Tab label={`${tr('Travel Allowance (Expenses)','Công tác phí (Nhập chi phí)')} (${loaded?completedTrips:'—'})`}/>
-        <Tab label={`${tr('Allowance DATA','Cấu hình DATA')} (${policies.length})`}/>
+        <Tab label={`${tr('Allowance Rates','Định mức công tác phí')} (${policies.length})`}/>
       </Tabs>
       {tab===0&&<CarBookingTable internalDispatch countLegs rows={rows} showRequester loading={loading}
         localFilters={{search,status,controls:statsControls,page,setPage,statuses,filteredRows: filtered,

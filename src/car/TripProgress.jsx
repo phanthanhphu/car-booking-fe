@@ -1,5 +1,9 @@
 import TripDetailsDialog from "./TripDetailsDialog";
-import { progressColumns, routeGeometry } from "./progressColumns";
+import {
+  activeVehicleTripIds,
+  progressColumns,
+  routeGeometry,
+} from "./progressColumns";
 import { useState, useEffect, useRef, useMemo } from "react";
 import {
   Alert,
@@ -16,7 +20,7 @@ import {
 } from "@mui/material";
 import { DirectionsCarRounded } from "@mui/icons-material";
 import CompanyDateField from "../components/CompanyDateField";
-import { tr, useLanguage } from "../i18n/language";
+import { t as uiText, tr, useLanguage } from "../i18n/language";
 import { companyInstant, dateKey, formatDate, formatTime } from "../utils/date";
 import { carApi } from "./CarShared";
 import { useStableLoad } from "./useStableLoad";
@@ -34,6 +38,7 @@ const phase = (t, now) =>
 function LocationGrid({
   columns,
   rows,
+  activeCarIds,
   offset,
   now,
   open,
@@ -145,7 +150,7 @@ function LocationGrid({
               }}
             >
               <Typography variant="body2" fontWeight={650}>
-                #{String(offset + i + 1).padStart(2, "0")}　{t.plate || "—"}
+                {String(offset + i + 1).padStart(2, "0")}　{t.plate || "—"}
               </Typography>
               <Typography variant="caption">{t.driver || "—"}</Typography>
               <Typography variant="caption" color="text.secondary">
@@ -271,30 +276,59 @@ function LocationGrid({
                   </ButtonBase>
                 );
               })}
-              {car !== null && (
+              {car !== null && activeCarIds.has(t.id) && (
                 <ButtonBase
                   aria-haspopup="dialog"
                   aria-label={
                     tr("Trip details", "Chi tiết chuyến đi") + " " + t.plate
                   }
+                  title={
+                    (t.plate || "—") +
+                    " · " +
+                    (state === "COMPLETED"
+                      ? tr("Parked at destination", "Đang đậu tại điểm đến")
+                      : tr("In transit", "Đang di chuyển"))
+                  }
                   onClick={() => setOpen({ id: t.id, key: null })}
                   data-marker
                   sx={{
                     position: "absolute",
-                    top: 2,
+                    top: 3,
                     left: pct(car),
                     transform: "translateX(-50%)",
-                    display: "grid",
-                    placeItems: "center",
-                    bgcolor: state === "COMPLETED" ? "success.main" : "info.main",
-                    color: "white",
-                    width: 34,
-                    height: 25,
-                    borderRadius: 1,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 0.6,
+                    px: 1.1,
+                    height: 23,
+                    borderRadius: 999,
+                    bgcolor: state === "COMPLETED" ? "#059669" : "#0284c7",
+                    color: "#ffffff",
+                    boxShadow:
+                      state === "COMPLETED"
+                        ? "0 0 0 2px #a7f3d0, 0 1px 3px rgba(5,150,105,0.28)"
+                        : "0 0 0 2px #bae6fd, 0 1px 3px rgba(2,132,199,0.28)",
+                    whiteSpace: "nowrap",
+                    zIndex: 2,
+                    "&:hover": { filter: "brightness(0.95)" },
                     "&:focus-visible": { outline: "2px solid #1e3a52" },
                   }}
                 >
-                  <DirectionsCarRounded fontSize="small" />
+                  <DirectionsCarRounded sx={{ fontSize: 14, flexShrink: 0 }} />
+                  {t.plate && (
+                    <Typography
+                      component="span"
+                      sx={{
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        lineHeight: 1,
+                        color: "inherit",
+                        letterSpacing: "0.015em",
+                      }}
+                    >
+                      {t.plate}
+                    </Typography>
+                  )}
                 </ButtonBase>
               )}
             </Box>
@@ -344,6 +378,7 @@ export default function TripProgress({
     () => progressColumns(locations, all),
     [locations, all],
   );
+  const activeCarIds = useMemo(() => activeVehicleTripIds(all), [all]);
   const invalid = !draft.from || !draft.to || draft.from > draft.to;
   const bind = (k) => ({
     value: draft[k],
@@ -439,7 +474,7 @@ export default function TripProgress({
           {tr("Check date range", "Kiểm tra lại khoảng ngày")}
         </Alert>
       )}
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && <Alert severity="error">{uiText(error)}</Alert>}
       {data?.invalidRoutes > 0 && (
         <Alert severity="warning">
           {tr(
@@ -450,7 +485,7 @@ export default function TripProgress({
         </Alert>
       )}
       {loading && <LinearProgress />}
-      {locationError && <Alert severity="warning">{locationError}</Alert>}
+      {locationError && <Alert severity="warning">{uiText(locationError)}</Alert>}
       <Stack
         direction="row"
         gap={1}
@@ -494,6 +529,7 @@ export default function TripProgress({
         <LocationGrid
           columns={columns}
           rows={visible}
+          activeCarIds={activeCarIds}
           offset={offset}
           now={now}
           open={open}

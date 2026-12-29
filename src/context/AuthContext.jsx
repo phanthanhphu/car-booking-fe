@@ -20,6 +20,7 @@ const toUiUser = (user) => user ? ({
   department: user.department || '',
   role: user.role,
   requestApprover: user.requestApprover === true,
+  canViewAllDashboard: user.canViewAllDashboard === true,
   active: user.enabled !== false,
   enabled: user.enabled !== false,
   initials: String(user.fullName || user.domainAccount || user.username || 'US').trim().split(/\s+/).slice(-2).map((part) => part[0]?.toUpperCase()).join('') || 'US'

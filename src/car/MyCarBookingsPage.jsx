@@ -50,7 +50,7 @@ function CarRequestHistory({ bookingId, updatedAt }) {
   return <Box sx={{ mt: 1.5, pt: 1.2, borderTop: '1px solid #E5ECF3' }}>
 
     {state.loading && <Stack direction="row" alignItems="center" gap={1}><CircularProgress size={15}/><Typography variant="caption">{uiText("Loading history...")}</Typography></Stack>}
-    {state.error && <Alert severity="warning" sx={{ fontSize: '.78rem' }}>{state.error}</Alert>}
+    {state.error && <Alert severity="warning" sx={{ fontSize: '.78rem' }}>{uiText(state.error)}</Alert>}
     {!state.loading && !state.error && !state.rows.length && <Typography variant="caption" color="text.secondary">{uiText("No recorded actions.")}</Typography>}
     <Stack spacing={1}>{state.rows.map((item, i) => <Box key={item.id || i} sx={{ pl: 1.25, borderLeft: '3px solid #9DBDEF', overflowWrap: 'anywhere' }}>
       <Typography sx={{ fontSize: '.78rem', fontWeight: 650, color: '#29496D' }}>{uiText(item.action)===item.action?String(item.action||'').replaceAll('_',' '):uiText(item.action)} · {item.actorName || 'System'}</Typography>

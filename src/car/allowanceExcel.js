@@ -1,5 +1,6 @@
 import form from './allowanceTemplate.js';
 import { formatDateTime, formatDate } from '../utils/date.js';
+import { policyZoneRates } from './allowanceZones.js';
 import { cell, col, row, styles, detailHeight, lineCount, dateSerial, ns, decl, singleSheetWorkbook } from './carReportExcel.js';
 
 const {body,footer}=form;
@@ -17,14 +18,13 @@ function tripRow(t,r){
   ];
   const valid=`AND(ISNUMBER(E${r}),ISNUMBER(F${r}),F${r}&gt;=E${r})`;
   const bh=Number(t.blockHours)>0?Number(t.blockHours):6;
-  const z1=Number.isFinite(t.zone1Rate)?t.zone1Rate:60000;
-  const z2=Number.isFinite(t.zone2Rate)?t.zone2Rate:65000;
-  const z3=Number.isFinite(t.zone3Rate)?t.zone3Rate:80000;
+  const rates=policyZoneRates(t);
+  const unitFormula=rates.reduceRight((acc,{zone,rate})=>`IF(N${r}=${zone},${rate},${acc})`,'""');
   // Template ignores fractional hours before rounding up to blockHours blocks.
   const calc={
     13:`IF(${valid},INT(ROUND((F${r}-E${r})*1440,0)/1440)+1,"")`,
     15:`IF(${valid},IF(N${r}="-",0,ROUNDUP(INT(ROUND((F${r}-E${r})*1440,0)/60)/${bh},0)),"")`,
-    16:`IF(N${r}=1,${z1},IF(N${r}=2,${z2},IF(N${r}=3,${z3},"")))`,
+    16:unitFormula,
     17:`IF(COUNT(O${r}:P${r})=2,O${r}*P${r},"")`,
     25:`IF(COUNT(Q${r}:V${r}),SUM(Q${r}:V${r}),"")`
   };

@@ -1,6 +1,6 @@
 import { dateKey, companyInstant } from '../utils/date.js';
 import { dispatchDisplayStatus, tripKey } from './carTripUtils.js';
-import { DEFAULT_POLICY_RATES, asciiName, findPolicyForDate, resolveTripZone } from './allowanceZones.js';
+import { DEFAULT_POLICY_RATES, asciiName, findPolicyForDate, policyZoneRates, resolveTripZone } from './allowanceZones.js';
 
 export const resetFilters = {search:'',status:'ALL',from:'',to:'',vehicle:'',driver:''};
 const clean = v => String(v ?? '').trim();
@@ -39,10 +39,11 @@ export function filterReport(rows,filters) {
   });
 }
 export const eligible = b => b.status==='COMPLETED' && !!b.completedAt && !b.adminDeletedAt;
+const shortStop = label => clean(label).split(/\s+—\s+/)[0].trim();
 function route(b){
   const stops=(b.tripRoute||[]).map(x=>x.name).filter(Boolean);
   return (stops.length ? stops : [b.pickupLocation,...(b.waypoints||[]).map(x=>x.name),b.destination])
-    .filter(Boolean).join(' - ');
+    .map(shortStop).filter(Boolean).join(' → ');
 }
 export function allowanceTrips(rows, locations = [], policies = []) {
   const groups=new Map();
@@ -71,7 +72,9 @@ export function allowanceTrips(rows, locations = [], policies = []) {
     });
     const start=edge(['timelineActualPickupAt','startedAt'],Math.min);
     const end=edge(['timelineActualDropoffAt','completedAt'],Math.max);
+    const hasPolicies = Array.isArray(policies) && policies.length > 0;
     const policy=findPolicyForDate(start||end,policies);
+    const outOfPolicy = hasPolicies && !policy;
     const driver=field('assignedDriverName');
     const {province,zone}=resolveTripZone(group,locations,policy);
     const expenses=group.find(b=>b.expenses)?.expenses || null;
@@ -87,10 +90,12 @@ export function allowanceTrips(rows, locations = [], policies = []) {
       remarks:join(group.flatMap(b=>[b.assignmentNote,b.completionNote])),
       province, zone, expenses,
       policyName:policy?.name || '',
+      hasPolicy:!outOfPolicy,
       blockHours:policy?.blockHours ?? DEFAULT_POLICY_RATES.blockHours,
-      zone1Rate:policy?.zone1Rate ?? DEFAULT_POLICY_RATES.zone1Rate,
-      zone2Rate:policy?.zone2Rate ?? DEFAULT_POLICY_RATES.zone2Rate,
-      zone3Rate:policy?.zone3Rate ?? DEFAULT_POLICY_RATES.zone3Rate
+      zone1Rate:outOfPolicy ? 0 : (policy?.zone1Rate ?? DEFAULT_POLICY_RATES.zone1Rate),
+      zone2Rate:outOfPolicy ? 0 : (policy?.zone2Rate ?? DEFAULT_POLICY_RATES.zone2Rate),
+      zone3Rate:outOfPolicy ? 0 : (policy?.zone3Rate ?? DEFAULT_POLICY_RATES.zone3Rate),
+      zoneRates:outOfPolicy ? [] : policyZoneRates(policy)
     };
   }).sort((a,b)=>(a.start||a.end)-(b.start||b.end));
 }

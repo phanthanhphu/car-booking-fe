@@ -108,7 +108,7 @@ export function buildCarReportExcel(rows,{language='en',statusLabel='ALL',search
         const stops=Array.isArray(record.tripRoute)&&record.tripRoute.length
           ? record.tripRoute.map(s=>s.name)
           : [record.pickupLocation,...(Array.isArray(record.waypoints)?record.waypoints.map(s=>s.name):[]),record.destination];
-        value=stops.filter(Boolean).join(' → ');
+        value=stops.map(s=>String(s??'').split(/\s+—\s+/)[0].trim()).filter(Boolean).join(' → ');
       } else if(key==='actualStart'){
         value=record.timelineActualPickupAt||record.startedAt;
       } else if(key==='actualEnd'){

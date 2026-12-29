@@ -87,7 +87,7 @@ export default function DriverLeaveDialog({ driver, onClose, onUpdated }) {
               'Trong các ngày nghỉ đã đăng ký, bộ phận điều xe sẽ không thể chọn tài xế này để phân chuyến.'
             )}
           </Typography>
-          {error && <Alert severity="error">{error}</Alert>}
+          {error && <Alert severity="error">{uiText(error)}</Alert>}
 
           <Box component="form" onSubmit={addLeave} sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, p: 1.25 }}>
             <Stack spacing={1.25}>

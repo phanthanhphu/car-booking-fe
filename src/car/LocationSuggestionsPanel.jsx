@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Alert, Autocomplete, Box, Button, Chip, Collapse, Stack, TextField, Typography } from '@mui/material';
-import { tr, useLanguage } from '../i18n/language';
+import { t as uiText, tr, useLanguage } from '../i18n/language';
 import { carApi, useCarLoad, dateText } from './CarShared';
 
 // Only mounted for ADMIN. Notes are never copied into directory records automatically.
@@ -20,7 +20,7 @@ export default function LocationSuggestionsPanel({locations, onAddLocation, dire
   }
   return <Box sx={{border:'1px solid',borderColor:'divider',borderRadius:1,p:1,flexShrink:0}}>
     <Stack direction="row" gap={1} alignItems="center"><Button size="small" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>{tr('Location requests','Yêu cầu bổ sung địa điểm')}</Button><Chip size="small" color={rows.length?'warning':'default'} label={loading?'…':rows.length}/><Box sx={{flex:1}}/><Button size="small" onClick={refresh} disabled={busy||loading}>{tr('Refresh','Làm mới')}</Button></Stack>
-    {loadError&&<Alert severity="error">{loadError}</Alert>}{success&&<Alert severity="success">{success}</Alert>}{error&&<Alert severity="error">{error}</Alert>}
+    {loadError&&<Alert severity="error">{uiText(loadError)}</Alert>}{success&&<Alert severity="success">{uiText(success)}</Alert>}{error&&<Alert severity="error">{uiText(error)}</Alert>}
     <Collapse in={expanded}><Stack spacing={1} sx={{maxHeight:320,overflowY:'auto',mt:1}}>
       {!loading&&!rows.length&&<Typography variant="body2" color="text.secondary">{tr('No pending requests.','Không có yêu cầu đang chờ.')}</Typography>}
       {rows.map(r=><Box key={r.id} sx={{border:'1px solid',borderColor:'divider',borderRadius:1,p:1}}>

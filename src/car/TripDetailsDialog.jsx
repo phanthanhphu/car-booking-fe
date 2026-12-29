@@ -23,7 +23,7 @@ import {
   PersonOutline,
   PhoneOutlined,
 } from "@mui/icons-material";
-import { tr, useLanguage } from "../i18n/language";
+import { t as uiText, tr, useLanguage } from "../i18n/language";
 import { formatDate, formatTime, dateKey } from "../utils/date";
 import { useStableLoad } from "./useStableLoad";
 import { carApi } from "./CarShared";
@@ -192,7 +192,7 @@ export default function TripDetailsDialog({
             </Box>
           </Stack>
           {error ? (
-            <Alert severity="error">{error}</Alert>
+            <Alert severity="error">{uiText(error)}</Alert>
           ) : loading ? (
             <LinearProgress />
           ) : !valid || (stopKey && !stop) ? (

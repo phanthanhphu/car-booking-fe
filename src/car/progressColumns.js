@@ -80,3 +80,32 @@ export function routeGeometry(trip, column, now) {
   }
   return { xs, car, direction, valid };
 }
+
+// Each vehicle occupies at most one position on the board:
+// prefer an active IN_PROGRESS trip; otherwise the latest COMPLETED trip.
+export function activeVehicleTripIds(trips) {
+  const byVehicle = new Map();
+  for (const t of trips || []) {
+    if (t.status !== "IN_PROGRESS" && t.status !== "COMPLETED") continue;
+    const vKey = t.vehicleId
+      ? "id:" + t.vehicleId
+      : t.plate
+        ? "plate:" + String(t.plate).trim().toLowerCase()
+        : null;
+    if (!vKey) continue;
+    const priority = t.status === "IN_PROGRESS" ? 2 : 1;
+    const stamp = companyInstant(
+      t.status === "COMPLETED" ? t.end || t.start : t.start || t.end,
+    );
+    const time = Number.isFinite(stamp) ? stamp : -Infinity;
+    const prev = byVehicle.get(vKey);
+    if (
+      !prev ||
+      priority > prev.priority ||
+      (priority === prev.priority && time >= prev.time)
+    ) {
+      byVehicle.set(vKey, { id: t.id, priority, time });
+    }
+  }
+  return new Set(Array.from(byVehicle.values(), (v) => v.id));
+}

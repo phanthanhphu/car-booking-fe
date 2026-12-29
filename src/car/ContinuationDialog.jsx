@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {Alert,Button,Checkbox,Dialog,DialogActions,DialogContent,DialogTitle,FormControlLabel,MenuItem,Stack,TextField,Typography} from '@mui/material';
 import CompanyDateField from '../components/CompanyDateField.jsx';
-import {tr,useLanguage} from '../i18n/language';
+import {t as uiText,tr,useLanguage} from '../i18n/language';
 import {companyInstant} from '../utils/date.js';
 import {toLocalInput,dateText} from './CarShared';
 import {capacityError,continuationWindowValid,passengerScheduleConflict,resourceAvailability} from './carTripUtils';
@@ -36,6 +36,6 @@ export function ContinuationDialog({request,candidates,active,rows,vehicles,driv
     </TextField>
     {position==='passed'&&<Alert severity="error">{tr('Cannot join after passing the pickup. Create a separate trip.','Không thể ghép khi xe đã qua điểm đón. Hãy tạo chuyến riêng.')}</Alert>}
     <FormControlLabel control={<Checkbox disabled={!position||position==='passed'} checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>} label={tr('I confirmed with the driver that the pickup is ahead or the vehicle is still at the pickup, and the passenger agreed to this schedule.','Tôi xác nhận với tài xế rằng xe chưa đi qua điểm đón (hoặc đang ở đó), và hành khách đã đồng ý giờ này.')}/>
-    {error&&<Alert severity="error">{error}</Alert>}
+    {error&&<Alert severity="error">{uiText(error)}</Alert>}
   </Stack></DialogContent><DialogActions><Button disabled={busy} onClick={onClose}>{tr('Cancel','Hủy')}</Button><Button variant="contained" disabled={busy||!valid||!confirmed||!position||position==='passed'} onClick={()=>onConfirm(trip,pickup,end,position)}>{tr('Confirm linked leg','Xác nhận ghép chặng')}</Button></DialogActions></Dialog>;
 }

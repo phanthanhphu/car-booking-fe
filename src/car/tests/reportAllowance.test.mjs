@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {filterReport,optionsFor,allowanceTrips,resetFilters} from '../reportData.js';
 import {buildAllowanceExcel} from '../allowanceExcel.js';
+import {formatVndInput,parseVndInput} from '../allowanceZones.js';
 
 const a={id:'1',tripId:'trip',pickupAt:'2026-12-16T17:00:00Z',startedAt:'2026-12-17T00:05:00',completedAt:'2026-12-17T06:35:00',status:'COMPLETED',driverId:'d',assignedDriverName:'Đỗ Tân',assignedVehiclePlate:'83A-01234',vehicleId:'v',passengerDetails:[{fullName:'An'}],purpose:'=1+2'};
 const b={...a,id:'2',pickupAt:'2026-12-17T23:59:59',passengerDetails:[{fullName:'Bình'}]};
@@ -92,4 +93,44 @@ test('Applies effective-dated DATA policies per trip date (zone and unit rates)'
  const xml=new TextDecoder().decode(await buildAllowanceExcel(trips).arrayBuffer());
  assert.ok(xml.includes('IF(N3=1,45000,IF(N3=2,50000,IF(N3=3,60000,"")))'));
  assert.ok(xml.includes('IF(N4=1,60000,IF(N4=2,65000,IF(N4=3,80000,"")))'));
+});
+test('Supports custom dynamic zones beyond Zone 3 (e.g. Zone 4)',async()=>{
+ const policies=[{
+  id:'p4',name:'2027',effectiveFrom:'2027-01-01',effectiveTo:null,blockHours:6,
+  zoneRates:[{zone:1,rate:60000},{zone:2,rate:65000},{zone:3,rate:80000},{zone:4,rate:110000}],
+  provinces:[{province:'Sóc Trăng',zone:0},{province:'Đà Nẵng',zone:4}]
+ }];
+ const locs=[{id:'st',name:'BSL',province:'Sóc Trăng'},{id:'dn',name:'Đà Nẵng',province:'Đà Nẵng'}];
+ const trip4={...a,id:'z4',tripId:'t-z4',startedAt:'2027-02-10T07:00:00',completedAt:'2027-02-10T15:00:00',pickupLocationId:'st',destinationId:'dn'};
+ const trips=allowanceTrips([trip4],locs,policies);
+ assert.equal(trips[0].zone,4);
+ const xml=new TextDecoder().decode(await buildAllowanceExcel(trips).arrayBuffer());
+ assert.ok(xml.includes('IF(N3=1,60000,IF(N3=2,65000,IF(N3=3,80000,IF(N3=4,110000,""))))'));
+});
+test('Does not apply policy rates to trips before effectiveFrom or after effectiveTo (e.g. 27/08/2025 -> 01/01/2026)',async()=>{
+ const policies=[{
+  id:'p-bound',name:'Bounded 27/08->01/01',effectiveFrom:'2025-08-27',effectiveTo:'2026-01-01',blockHours:6,
+  zoneRates:[{zone:1,rate:60000},{zone:2,rate:65000},{zone:3,rate:80000}],
+  provinces:[{province:'Sóc Trăng',zone:0},{province:'HCM',zone:3}]
+ }];
+ const locs=[{id:'st',name:'BSL',province:'Sóc Trăng'},{id:'hcm',name:'HCM',province:'HCM'}];
+ const mk=(id,day)=>({...a,id,tripId:'t-'+id,startedAt:day+'T07:00:00',completedAt:day+'T15:00:00',pickupLocationId:'st',destinationId:'hcm'});
+ const trips=allowanceTrips([mk('before','2025-08-26'),mk('start','2025-08-27'),mk('end','2026-01-01'),mk('after','2026-01-02')],locs,policies);
+ assert.equal(trips[0].hasPolicy,false);
+ assert.deepEqual(trips[0].zoneRates,[]);
+ assert.equal(trips[1].hasPolicy,true);
+ assert.equal(trips[1].zone3Rate,80000);
+ assert.equal(trips[2].hasPolicy,true);
+ assert.equal(trips[2].zone3Rate,80000);
+ assert.equal(trips[3].hasPolicy,false);
+ assert.deepEqual(trips[3].zoneRates,[]);
+});
+test('Formats and parses VND currency inputs cleanly',()=>{
+ assert.equal(formatVndInput(100000),'100.000');
+ assert.equal(formatVndInput('450000'),'450.000');
+ assert.equal(formatVndInput('0'),'0');
+ assert.equal(formatVndInput(''),'');
+ assert.equal(parseVndInput('1.250.000 VNĐ'),'1250000');
+ assert.equal(parseVndInput('00050.000'),'50000');
+ assert.equal(parseVndInput(''),'');
 });

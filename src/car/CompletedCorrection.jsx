@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
-import {Alert,Button,Checkbox,Box,Chip,Divider,Drawer,IconButton,Paper,Table,TableBody,TableCell,TableContainer,TableHead,TableRow,FormControlLabel,MenuItem,Stack,TextField,Typography} from '@mui/material';
-import {tr,useLanguage} from '../i18n/language';
+import {Alert,Button,Checkbox,Box,Chip,Divider,Drawer,IconButton,InputAdornment,Paper,Table,TableBody,TableCell,TableContainer,TableHead,TableRow,FormControlLabel,MenuItem,Stack,TextField,Typography} from '@mui/material';
+import {t as uiText,tr,useLanguage} from '../i18n/language';
 import {auditDisplay} from './auditDisplay.js';
 import CompanyDateField from '../components/CompanyDateField.jsx';
 import {companyInstant,toLocalInput} from '../utils/date.js';
@@ -10,7 +10,7 @@ import {timelineMinutes} from './tripTimeline';
 import {AltRouteOutlined,CloseOutlined,SaveOutlined,LocationOnOutlined,FlagOutlined,PeopleAltOutlined,AccessTimeOutlined} from '@mui/icons-material';
 import {carApi,dateText,CarStatus} from './CarShared';
 import ConfirmDialog from '../components/ConfirmDialog';
-import {EXPENSE_FIELDS,emptyExpenseDraft,parseExpenseDraft,expensesEqual} from './allowanceZones.js';
+import {EXPENSE_FIELDS,emptyExpenseDraft,parseExpenseDraft,expensesEqual,formatVndInput,parseVndInput} from './allowanceZones.js';
 
 const timeLabel=n=>n==null?'—':`${Math.floor(n/60)} ${tr('h','giờ')} ${String(n%60).padStart(2,'0')} ${tr('min','phút')}`;
 export default function CompletedCorrection({booking,vehicles,drivers,locations,onClose,onSaved}){
@@ -124,9 +124,15 @@ export default function CompletedCorrection({booking,vehicles,drivers,locations,
       <Paper variant="outlined" sx={{p:1.5,borderRadius:2}}>
         <Typography variant="subtitle2" fontWeight={700} sx={{mb:1}}>{tr('Trip expenses (Travel Allowance)','Chi phí phát sinh (Công tác phí)')}</Typography>
         <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'1fr 1fr'},gap:1.25}}>
-          {EXPENSE_FIELDS.map(f=><TextField key={f.key} size="small" type="number" label={tr(f.en,f.vi)} value={expenses[f.key]} disabled={busy}
-            inputProps={{min:0,step:f.step||'1000'}} InputLabelProps={{shrink:true}}
-            onChange={e=>{setExpenses(old=>({...old,[f.key]:e.target.value}));setConfirmed(false);setError('');}}/>)}
+          {EXPENSE_FIELDS.map(f=>{
+            const isLiters=f.key==='fuelLiters';
+            return <TextField key={f.key} size="small" type={isLiters?'number':'text'} label={tr(f.en,f.vi)}
+              value={isLiters?expenses[f.key]:formatVndInput(expenses[f.key])} disabled={busy}
+              inputProps={isLiters?{min:0,step:f.step||'0.01'}:{inputMode:'numeric'}}
+              InputLabelProps={{shrink:true}}
+              InputProps={{endAdornment:<InputAdornment position="end"><Typography variant="caption" color="text.secondary" fontWeight={600}>{isLiters?tr('L','lít'):tr('VND','VNĐ')}</Typography></InputAdornment>}}
+              onChange={e=>{const next=isLiters?e.target.value:parseVndInput(e.target.value);setExpenses(old=>({...old,[f.key]:next}));setConfirmed(false);setError('');}}/>;
+          })}
         </Box>
         {expenseInvalid&&<Alert severity="error" sx={{mt:1}}>{tr('Expense values must be non-negative numbers.','Chi phí phải là số không âm.')}</Alert>}
       </Paper>
@@ -142,7 +148,7 @@ export default function CompletedCorrection({booking,vehicles,drivers,locations,
         </Stack>)}</details>
       </>}
     </Stack></Box>
-    {error&&<Alert severity="error" sx={{flexShrink:0}}>{error}</Alert>}
+    {error&&<Alert severity="error" sx={{flexShrink:0}}>{uiText(error)}</Alert>}
     <Divider/>
     <Stack direction="row" justifyContent="flex-end" gap={1} sx={{p:1.5,flexShrink:0}}>
       <Button disabled={busy} onClick={close}>{tr('Close','Đóng')}</Button>

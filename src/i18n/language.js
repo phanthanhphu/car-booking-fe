@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import vi from './vi.json';
+import { translateDynamicVi } from './dynamicVi.js';
 import { roleDisplayLabel } from '../constants/access.js';
 const KEY = 'car-booking.language';
 function readLanguage() { try { return localStorage.getItem(KEY) === 'vi' ? 'vi' : 'en'; } catch { return 'en'; } }
@@ -31,6 +32,10 @@ export function t(key) {
     ? `Không đủ ghế. Chuyến cần ${capacity[1]} ghế, xe đã chọn chỉ có ${capacity[2]} ghế. Hãy chọn xe lớn hơn.`
     : `Not enough seats. This trip requires ${capacity[1]} seats, but the selected car has only ${capacity[2]} seats. Please select a larger car.`;
   if (Object.prototype.hasOwnProperty.call(vi,key)) return language === 'vi' ? vi[key] : displayCarWords(key);
+  if (language === 'vi') {
+    const dynamic = translateDynamicVi(key);
+    if (dynamic) return dynamic;
+  }
   return key;
 }
 export function tr(en, vn) { return language === 'vi' ? vn : en; }

@@ -20,6 +20,7 @@ const mapUser = (user) => ({
   department: user.department || '',
   reportingManagerId: user.reportingManagerId || '',
   role: user.role,
+  canViewAllDashboard: user.canViewAllDashboard === true,
   active: user.enabled !== false
 });
 
@@ -134,7 +135,8 @@ export function AppDataProvider({ children }) {
       const created = mapUser(await globalApi.admin.users.create({
         username: String(form.username || '').trim(), email: String(form.email || '').trim(),
         fullName: String(form.name || form.fullName || '').trim(), department: String(form.department || '').trim(),
-        password: form.password, role: form.role || 'USER', enabled: form.active !== false
+        password: form.password, role: form.role || 'USER', enabled: form.active !== false,
+        canViewAllDashboard: form.canViewAllDashboard === true
       }));
       setUsers((current) => [created, ...current]); notify('User created successfully.'); return created;
     } catch (error) { notify(error?.message || 'Unable to create user.', 'error'); throw error; }
@@ -145,7 +147,8 @@ export function AppDataProvider({ children }) {
     try {
       const updated = mapUser(await globalApi.admin.users.update(id, {
         email: String(form.email || '').trim(), fullName: String(form.name || form.fullName || '').trim(),
-        department: String(form.department || '').trim(), role: form.role, enabled: form.active !== false
+        department: String(form.department || '').trim(), role: form.role, enabled: form.active !== false,
+        canViewAllDashboard: form.canViewAllDashboard === true
       }));
       setUsers((current) => current.map((u) => u.id === id ? updated : u)); notify('User profile updated.'); return updated;
     } catch (error) { notify(error?.message || 'Unable to update user.', 'error'); throw error; }

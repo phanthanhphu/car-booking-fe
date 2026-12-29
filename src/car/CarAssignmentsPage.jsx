@@ -759,7 +759,7 @@ export default function CarAssignmentsPage() {
         <Typography>{tr('Remove','Xóa')} <strong>{passengerRemoval?.booking.passengerDetails?.[passengerRemoval.index]?.fullName}</strong>?</Typography>
         <Typography variant="body2" color="text.secondary">{tr('One seat will be released. Approval, vehicle and driver remain unchanged. Removing from the outbound leg also updates an existing unstarted return leg.','Giải phóng một ghế, giữ nguyên phê duyệt, xe và tài xế. Xóa ở lượt đi cũng cập nhật lượt về đã tạo nhưng chưa bắt đầu.')}</Typography>
         <TextField autoFocus required fullWidth multiline minRows={2} label={tr('Reason','Lý do')} value={removalReason} onChange={e=>setRemovalReason(e.target.value)} inputProps={{maxLength:500}} disabled={busy}/>
-        {removalError&&<Alert severity="error">{removalError}</Alert>}
+        {removalError&&<Alert severity="error">{uiText(removalError)}</Alert>}
       </Stack></DialogContent>
       <DialogActions><Button disabled={busy} onClick={()=>setPassengerRemoval(null)}>{uiText('Cancel')}</Button><Button color="error" variant="contained" disabled={busy||!removalReason.trim()||!passengerRemoval} onClick={confirmPassengerRemoval}>{tr('Remove passenger','Xóa hành khách')}</Button></DialogActions>
     </Dialog>

@@ -10,7 +10,8 @@ import { formatDateTime } from '../utils/date.js';
 import { PAGE_SIZES, paginate } from './pagination';
 import { carApi } from './CarShared';
 import {
-  EXPENSE_FIELDS, emptyExpenseDraft, parseExpenseDraft, expensesEqual, calcAllowanceSummary
+  EXPENSE_FIELDS, emptyExpenseDraft, parseExpenseDraft, expensesEqual, calcAllowanceSummary,
+  formatVndInput, parseVndInput
 } from './allowanceZones.js';
 
 const SHORT_LABELS = {
@@ -174,19 +175,22 @@ const AllowanceRow = memo(function AllowanceRow({
       </TableCell>
       {EXPENSE_FIELDS.map((f) => {
         const val = d.expenses[f.key] ?? '';
+        const isLiters = f.key === 'fuelLiters';
         const numErr = val !== '' && (!Number.isFinite(Number(val)) || Number(val) < 0);
+        const baseStyle = numErr ? errInputStyle : cellInputStyle;
         return (
           <TableCell key={f.key}>
             <input
-              type="number"
-              min={0}
-              step={f.step || '1000'}
-              value={val}
+              type={isLiters ? 'number' : 'text'}
+              inputMode={isLiters ? 'decimal' : 'numeric'}
+              min={isLiters ? 0 : undefined}
+              step={isLiters ? (f.step || '0.01') : undefined}
+              value={isLiters ? val : formatVndInput(val)}
               disabled={busy}
               placeholder="0"
               aria-label={`${trip.plate || trip.id} ${f.key}`}
-              style={numErr ? errInputStyle : cellInputStyle}
-              onChange={(e) => onPatchExpense(trip, f.key, e.target.value)}
+              style={{ ...baseStyle, textAlign: 'right' }}
+              onChange={(e) => onPatchExpense(trip, f.key, isLiters ? e.target.value : parseVndInput(e.target.value))}
             />
           </TableCell>
         );
@@ -328,8 +332,8 @@ export default function AllowanceExpensesTable({ trips, loading, controls, expor
         </Stack>
       </Stack>
 
-      {error && <Alert severity="error" sx={{ mb: 0.75 }}>{error}</Alert>}
-      {success && <Alert severity="success" sx={{ mb: 0.75 }}>{success}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 0.75 }}>{uiText(error)}</Alert>}
+      {success && <Alert severity="success" sx={{ mb: 0.75 }}>{uiText(success)}</Alert>}
 
       <TableContainer className="desktop-data-body" sx={{ border: '1px solid #D9E1E8', borderRadius: '4px', overflowX: 'auto' }}>
         <Table stickyHeader size="small" sx={{
@@ -355,15 +359,15 @@ export default function AllowanceExpensesTable({ trips, loading, controls, expor
               <TableCell align="center" sx={{ width: 64 }}>{tr('DAY', 'SỐ NGÀY')}</TableCell>
               <TableCell align="center" sx={{ width: 82 }}>{tr('ZONE', 'KHU VỰC')}</TableCell>
               <TableCell align="center" sx={{ width: 74 }}>{tr('BLOCK', 'KHỐI 6H')}</TableCell>
-              <TableCell align="right" sx={{ width: 92 }}>{tr('Unit / block', 'ĐƠN GIÁ')}</TableCell>
-              <TableCell align="right" sx={{ width: 106 }}>{tr('Meal allow.', 'PHỤ CẤP ĂN')}</TableCell>
+              <TableCell align="right" sx={{ width: 102 }}>{tr('Unit / block (VND)', 'ĐƠN GIÁ (VNĐ)')}</TableCell>
+              <TableCell align="right" sx={{ width: 118 }}>{tr('Meal allow. (VND)', 'PHỤ CẤP ĂN (VNĐ)')}</TableCell>
               {EXPENSE_FIELDS.map((f) => (
                 <TableCell key={f.key} sx={{ width: f.key === 'fuelLiters' ? 88 : f.key === 'accommodationFee' ? 142 : 132 }}>
                   {tr(SHORT_LABELS[f.key][0], SHORT_LABELS[f.key][1])}
                 </TableCell>
               ))}
               <TableCell sx={{ width: 108 }}>{tr('Province', 'TỈNH')}</TableCell>
-              <TableCell align="right" sx={{ width: 112 }}>{tr('TOTAL (VND)', 'TỔNG CỘNG')}</TableCell>
+              <TableCell align="right" sx={{ width: 122 }}>{tr('TOTAL (VND)', 'TỔNG CỘNG (VNĐ)')}</TableCell>
               <TableCell align="right" sx={{ width: 116, position: 'sticky', right: 0, zIndex: 4, bgcolor: '#F7F9FC !important', borderLeft: '1px solid #D9E1E8' }}>{uiText('Actions')}</TableCell>
             </TableRow>
           </TableHead>

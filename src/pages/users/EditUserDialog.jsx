@@ -1,6 +1,7 @@
-import { t as uiText, roleLabel, useLanguage } from '../../i18n/language';
+import { t as uiText, tr, roleLabel, useLanguage } from '../../i18n/language';
 import { useEffect, useState } from 'react';
-import { Alert, Box, Typography, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField } from '@mui/material';
+import { Alert, Box, Typography, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Stack, Switch, TextField } from '@mui/material';
+import { isDefaultDashboardViewerRole } from '../../auth/roles';
 import { EMPTY_USER_FORM, ROLE_OPTIONS } from './userConfig';
 
 export default function EditUserDialog({ open, user, onClose, onSave }) {
@@ -35,6 +36,17 @@ export default function EditUserDialog({ open, user, onClose, onSave }) {
       <TextField label={uiText("Department")} size="small" value={form.department || ''} onChange={change('department')} placeholder={isDomain ? uiText("Blank until Admin assigns a department") : ''} />
       <TextField label={uiText("Role")} select size="small" value={form.role} onChange={change('role')}>{ROLE_OPTIONS.map((item) => <MenuItem key={item.value} value={item.value}>{roleLabel(item.value)}</MenuItem>)}</TextField>
       <TextField label={uiText("Status")} select size="small" value={form.active ? 'ACTIVE' : 'DISABLED'} onChange={(e) => setForm((current) => ({ ...current, active: e.target.value === 'ACTIVE' }))}><MenuItem value="ACTIVE">{uiText("ACTIVE")}</MenuItem><MenuItem value="DISABLED">{uiText("DISABLED")}</MenuItem></TextField>
+      <Box sx={{gridColumn:'1 / -1',border:'1px solid',borderColor:'divider',borderRadius:'4px',px:1.25,py:.75}}>
+        <FormControlLabel
+          control={<Switch size="small" disabled={isDefaultDashboardViewerRole(form.role)} checked={isDefaultDashboardViewerRole(form.role) || form.canViewAllDashboard === true} onChange={(e) => setForm((current) => ({ ...current, canViewAllDashboard: e.target.checked }))} />}
+          label={<Typography variant="body2" fontWeight={600}>{tr("View other users' dashboard & calendar (company-wide)", "Xem Dashboard & Lịch đặt xe của người khác (toàn công ty)")}</Typography>}
+        />
+        <Typography variant="caption" color="text.secondary" display="block">
+          {isDefaultDashboardViewerRole(form.role)
+            ? tr("Enabled by default for Admin, Car Dispatcher, and Car Booking Manager.", "Mặc định luôn bật cho Admin, Điều xe và Quản lý điều xe.")
+            : tr("When off, this user only sees their own (or managed) requests on Dashboard and Car Calendar.", "Khi tắt, người dùng này chỉ thấy các yêu cầu của chính mình (hoặc thuộc phạm vi duyệt) trên Dashboard và Lịch đặt xe.")}
+        </Typography>
+      </Box>
       <Typography variant="caption" color="text.secondary" sx={{gridColumn:'1 / -1'}}>{isDomain?uiText("Password managed by Active Directory."):uiText("Use Admin Reset Password to change the password.")}</Typography>
     </Box></DialogContent>
     <DialogActions><Button onClick={onClose}>{uiText("Cancel")}</Button><Button variant="contained" disabled={saving || !form.name || !form.email} onClick={save}>{saving ? uiText("Saving...") : uiText("Save")}</Button></DialogActions>

@@ -261,7 +261,7 @@ export default function DashboardLayout() {
                       <Typography sx={{ flex: 1, fontSize: '0.76rem', fontWeight: item.read ? 500 : 650, color: '#1E3A52', lineHeight: 1.3 }}>{uiText(item.title)}</Typography>
                       <Typography sx={{ fontSize: '.78rem', color: '#94A3B8', flexShrink: 0 }}>{notificationTime(item.createdAt)}</Typography>
                     </Stack>
-                    <Typography sx={{ mt: 0.25, fontSize: '.78rem', color: '#60758A', lineHeight: 1.4 }}>{formatDateTimeInText(item.message)}</Typography>
+                    <Typography sx={{ mt: 0.25, fontSize: '.78rem', color: '#60758A', lineHeight: 1.4 }}>{formatDateTimeInText(uiText(item.message))}</Typography>
                   </Box>
                 </MenuItem>
               ))}

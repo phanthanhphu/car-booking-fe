@@ -39,7 +39,7 @@ export default function CarCalendarPage() {
   const [viewId, setViewId] = useState(null);
   const scrollRef = useRef(null);
   const enabled=Boolean(user?.id && user?.role && user.enabled!==false && user.active!==false);
-  const {data:rows,error,loading,refreshing,refresh} = useStableLoad(`calendar:${user?.id}:${user?.role}:${start}`,
+  const {data:rows,error,loading,refreshing,refresh} = useStableLoad(`calendar:${user?.id}:${user?.role}:${user?.canViewAllDashboard===true}:${start}`,
     () => carApi.get(`/car-bookings/calendar?start=${encodeURIComponent(start)}`),
     {initial:[], enabled, pollMs:15000});
   useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = 7 * HOUR_HEIGHT; }, []);
