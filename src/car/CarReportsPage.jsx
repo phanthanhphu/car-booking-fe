@@ -1,22 +1,20 @@
-import { formatDate, formatDateTime } from '../utils/date.js';
 import { t as uiText, tr, useLanguage } from '../i18n/language';
-import { APP_BRANDING } from '../constants/branding';
-import { downloadCarReportExcel, allowanceFileName, saveExcel } from './carReportExcel';
-import { groupTrips, journeyKey, completedJourneys } from './carTripUtils';
+import { allowanceFileName, driverSummaryFileName, saveExcel } from './carReportExcel';
+import { journeyKey, completedJourneys } from './carTripUtils';
 import { AdminMetrics } from './CarAdminVisual';
 import { AssignmentOutlined, CheckCircleOutlineOutlined, FilterAltOutlined } from '@mui/icons-material';
 import { useMemo, useState } from 'react';
 import { filterReport, optionsFor, resetFilters, allowanceTrips, eligible } from './reportData.js';
 import { buildAllowanceExcel } from './allowanceExcel.js';
+import { buildDriverSummaryExcel } from './driverSummaryReport.js';
 import CompanyDateField from '../components/CompanyDateField';
-import { Box, Button, Stack, MenuItem, Tab, Tabs, TextField, Tooltip } from '@mui/material';
+import { Box, Button, MenuItem, Tab, Tabs, TextField, Tooltip } from '@mui/material';
 import { FileDownloadOutlined } from '@mui/icons-material';
-import { CarPanel, CarTitle, Message, useCarLoad, statusLabels } from './CarShared';
-import CarBookingTable from './CarBookingTable';
+import { CarPanel, CarTitle, Message, useCarLoad } from './CarShared';
 import AllowanceExpensesTable, { applyAllowanceDraft } from './AllowanceExpensesTable';
 import AllowanceDataTab from './AllowanceDataTab';
+import DriverSummaryTable from './DriverSummaryTable';
 import CompletedCorrection from './CompletedCorrection';
-const statuses = ['PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'PENDING_ASSIGNMENT', 'DISPATCH_DRAFT', 'PENDING_DISPATCH_APPROVAL', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'UNABLE_TO_ASSIGN', 'CANCELLED'];
 export default function CarReportsPage() {
   const language = useLanguage();
   const [exportError, setExportError] = useState('');
@@ -30,12 +28,10 @@ export default function CarReportsPage() {
   const [expenseDrafts, setExpenseDrafts] = useState({});
   const [editingTrip, setEditingTrip] = useState(null);
   const [filters,setFilters]=useState(resetFilters);
-  const [page,setPage]=useState(0);
-  const {search,status,from,to,vehicle,driver}=filters;
+  const {search,from,to,vehicle,driver}=filters;
   const update=patch=>{
     setFilters(old=>({...old,...patch}));
     setExportError('');
-    setPage(0);
   };
   const vehicles=useMemo(()=>optionsFor(rows,'vehicle'),[rows]);
   const drivers=useMemo(()=>optionsFor(rows,'driver'),[rows]);
@@ -45,26 +41,14 @@ export default function CarReportsPage() {
   const completedTrips=allowanceRows.length;
   const invalid=Boolean(from && to && from>to);
   const disabled=loading || !loaded || !!error || invalid;
-  function exportExcel(allowance){
+  function exportExcel(mode){
     setExportError('');
     try {
-      if(allowance){
+      if(mode==='allowance'){
         const exportRows=allowanceRows.map(t=>applyAllowanceDraft(t,expenseDrafts[t.id]));
-        saveExcel(buildAllowanceExcel(exportRows,{...filters,language}), allowanceFileName(language));
+        saveExcel(buildAllowanceExcel(exportRows,{...filters,language,policies,fleetDrivers}), allowanceFileName(language));
       } else {
-        downloadCarReportExcel(filtered, {
-          language, formatDateTime, branding: APP_BRANDING.reportHeader, search,
-          formatStatus: code=>uiText(statusLabels[code] || code),
-          period: [
-            from && tr('Pickup from ','Ngày đón từ ')+formatDate(from),
-            to && tr('to ','đến ')+formatDate(to)
-          ].filter(Boolean).join(' '),
-          scope: [
-            vehicle && vehicles.find(([id])=>id===vehicle)?.[1],
-            driver && drivers.find(([id])=>id===driver)?.[1]
-          ].filter(Boolean).join(' | '),
-          statusLabel: status==='ALL'?uiText('All statuses'):uiText(statusLabels[status]||status)
-        });
+        saveExcel(buildDriverSummaryExcel(allowanceRows,{...filters,language,policies,fleetDrivers}), driverSummaryFileName(language));
       }
     } catch(e){
       console.error('Car report export failed',e);
@@ -78,13 +62,13 @@ export default function CarReportsPage() {
       {items.map(([id,name])=><MenuItem value={id} key={id}>{name}</MenuItem>)}
     </TextField>;
   }
-  const tripExportButton=<Button size="small" variant="contained" startIcon={<FileDownloadOutlined/>}
-    disabled={disabled||!filtered.length} onClick={()=>exportExcel(false)}>
+  const summaryExportButton=<Button size="small" variant="contained" startIcon={<FileDownloadOutlined/>}
+    disabled={disabled||!served.length} onClick={()=>exportExcel('summary')}>
     {tr('Export Trip Statistics (.xlsx)','Xuất thống kê (.xlsx)')}
   </Button>;
-  const allowanceExportButton=<Tooltip title={tr('Completed trips only, grouped by trip ID (uses active filters)','Chỉ xuất chuyến hoàn thành theo bộ lọc hiện tại, gom theo mã chuyến')}>
+  const allowanceExportButton=<Tooltip title={tr('Completed trips only, grouped by trip ID (includes Driver Summary sheet)','Chỉ xuất chuyến hoàn thành theo bộ lọc hiện tại (kèm sheet Tổng hợp tài xế)')}>
     <span><Button size="small" variant="contained" startIcon={<FileDownloadOutlined/>}
-      disabled={disabled||!served.length} onClick={()=>exportExcel(true)}>
+      disabled={disabled||!served.length} onClick={()=>exportExcel('allowance')}>
       {tr('Export Travel Allowance (.xlsx)','Xuất công tác phí (.xlsx)')}
     </Button></span>
   </Tooltip>;
@@ -97,7 +81,6 @@ export default function CarReportsPage() {
     {resourceFilter('driver',tr('Driver','Tài xế'),drivers,driver)}
     <Button size="small" variant="outlined" onClick={()=>update(resetFilters)}>{tr('Reset','Đặt lại')}</Button>
   </>;
-  const statsControls=<>{controls}{tripExportButton}</>;
   const allowanceControls=<>
     <TextField size="small" placeholder={tr('Search route, driver, plate…','Tìm hành trình, tài xế, biển số…')}
       value={search} onChange={e=>update({search:e.target.value})} sx={{width:{xs:'100%',sm:220}}}/>
@@ -118,10 +101,8 @@ export default function CarReportsPage() {
         <Tab label={`${tr('Travel Allowance (Expenses)','Công tác phí (Nhập chi phí)')} (${loaded?completedTrips:'—'})`}/>
         <Tab label={`${tr('Allowance Rates','Định mức công tác phí')} (${policies.length})`}/>
       </Tabs>
-      {tab===0&&<CarBookingTable internalDispatch countLegs rows={rows} showRequester loading={loading}
-        localFilters={{search,status,controls:statsControls,page,setPage,statuses,filteredRows: filtered,
-          placeholder:tr('Route, requester, driver, plate…','Tuyến, người đặt, tài xế, biển số…'),
-          setSearch:value=>update({search:value}),setStatus:value=>update({status:value})}}/>}
+      {tab===0&&<DriverSummaryTable trips={allowanceRows} policies={policies} fleetDrivers={fleetDrivers} from={from} to={to} loading={loading} controls={allowanceControls}
+        exportAction={summaryExportButton}/>}
       {tab===1&&<AllowanceExpensesTable trips={allowanceRows} loading={loading} controls={allowanceControls}
         exportAction={allowanceExportButton} drafts={expenseDrafts} setDrafts={setExpenseDrafts} onSaved={refresh} onEditTrip={setEditingTrip}/>}
       {tab===2&&<AllowanceDataTab policies={policies} loading={policiesLoading} error={policiesError} onChanged={refreshPolicies}/>}

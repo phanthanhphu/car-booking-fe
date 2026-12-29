@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {filterReport,optionsFor,allowanceTrips,resetFilters} from '../reportData.js';
 import {buildAllowanceExcel} from '../allowanceExcel.js';
+import {buildDriverSummaryData,buildDriverSummaryExcel} from '../driverSummaryReport.js';
 import {formatVndInput,parseVndInput} from '../allowanceZones.js';
 
 const a={id:'1',tripId:'trip',pickupAt:'2026-12-16T17:00:00Z',startedAt:'2026-12-17T00:05:00',completedAt:'2026-12-17T06:35:00',status:'COMPLETED',driverId:'d',assignedDriverName:'Đỗ Tân',assignedVehiclePlate:'83A-01234',vehicleId:'v',passengerDetails:[{fullName:'An'}],purpose:'=1+2'};
@@ -133,4 +134,26 @@ test('Formats and parses VND currency inputs cleanly',()=>{
  assert.equal(parseVndInput('1.250.000 VNĐ'),'1250000');
  assert.equal(parseVndInput('00050.000'),'50000');
  assert.equal(parseVndInput(''),'');
+});
+test('Builds Driver x Province trip & day summary and linked 2-sheet Excel',async()=>{
+ const locs=[{id:'st',name:'BSL',province:'Sóc Trăng'},{id:'hcm',name:'HCM',province:'HCM'},{id:'ct',name:'Cần Thơ',province:'Cần Thơ'}];
+ const t1={...a,id:'s1',tripId:'ts1',assignedDriverName:'Đỗ Tân',startedAt:'2026-12-10T07:00:00',completedAt:'2026-12-11T15:00:00',pickupLocationId:'st',destinationId:'hcm'};
+ const t2={...a,id:'s2',tripId:'ts2',assignedDriverName:'Đỗ Tân',startedAt:'2026-12-12T08:00:00',completedAt:'2026-12-12T12:00:00',pickupLocationId:'st',destinationId:'ct'};
+ const trips=allowanceTrips([t1,t2],locs,[]);
+ const summary=buildDriverSummaryData(trips);
+ assert.equal(summary.drivers.length,1);
+ assert.equal(summary.drivers[0].totalTrips,2);
+ assert.equal(summary.drivers[0].tripsByProvince['HCM'],1);
+ assert.equal(summary.drivers[0].tripsByProvince['Cần Thơ'],1);
+ assert.equal(summary.drivers[0].daysByProvince['HCM'],2);
+ assert.equal(summary.drivers[0].daysByProvince['Cần Thơ'],1);
+ assert.equal(summary.grandDays,3);
+ const multiXml=new TextDecoder().decode(await buildAllowanceExcel(trips).arrayBuffer());
+ assert.ok(multiXml.includes('1. Lịch xe'));
+ assert.ok(multiXml.includes('2. Tổng hợp tài xế'));
+ assert.ok(multiXml.includes("COUNTIFS('1. Lịch xe'!$G$3:$G$4"));
+ assert.ok(multiXml.includes("SUMIFS('1. Lịch xe'!$M$3:$M$4"));
+ const standaloneXml=new TextDecoder().decode(await buildDriverSummaryExcel(trips,{language:'en'}).arrayBuffer());
+ assert.ok(standaloneXml.includes('Driver Summary'));
+ assert.ok(standaloneXml.includes('NUMBER OF BUSINESS TRIPS'));
 });

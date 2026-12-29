@@ -1,7 +1,8 @@
 import form from './allowanceTemplate.js';
 import { formatDateTime, formatDate } from '../utils/date.js';
 import { policyZoneRates } from './allowanceZones.js';
-import { cell, col, row, styles, detailHeight, lineCount, dateSerial, ns, decl, singleSheetWorkbook } from './carReportExcel.js';
+import { cell, col, row, styles, detailHeight, lineCount, dateSerial, ns, decl, multiSheetWorkbook } from './carReportExcel.js';
+import { buildDriverSummaryData, buildDriverSummarySheetXml } from './driverSummaryReport.js';
 
 const {body,footer}=form;
 const asExcel=v=>v ? dateSerial(v,formatDateTime) : null;
@@ -38,7 +39,7 @@ function tripRow(t,r){
   });
   return row(r,cells,detailHeight(lines));
 }
-export function buildAllowanceExcel(trips,{from,to,language='vi'}={}){
+export function buildAllowanceExcel(trips,{from,to,language='vi',policies=[],fleetDrivers=[]}={}){
   if(!trips.length || trips.length>1048567)throw new RangeError('Invalid trip count');
   const english=language==='en';
   const period=[from && (english?'FROM ':'TỪ ')+formatDate(from),
@@ -61,5 +62,9 @@ export function buildAllowanceExcel(trips,{from,to,language='vi'}={}){
   <cols>${cols}</cols><sheetData>${rows.join('')}</sheetData><autoFilter ref="C2:Y${last}"/>
   <mergeCells count="4"><mergeCell ref="C1:H1"/><mergeCell ref="I1:M1"/><mergeCell ref="E${total}:G${total}"/><mergeCell ref="E${total+5}:G${total+5}"/></mergeCells>
   <pageSetup orientation="landscape" paperSize="8"/></worksheet>`;
-  return singleSheetWorkbook(sheet,styles(),english?'1. Trip log':'1. Lịch xe');
+  const sheet1Name=english?'1. Trip log':'1. Lịch xe';
+  const sheet2Name=english?'2. Driver Summary':'2. Tổng hợp tài xế';
+  const summaryData=buildDriverSummaryData(trips,policies,{fleetDrivers,from,to});
+  const summaryXml=buildDriverSummarySheetXml(summaryData,{from,to,language,linkedSheetName:sheet1Name,tripEndRow:last});
+  return multiSheetWorkbook([{name:sheet1Name,xml:sheet},{name:sheet2Name,xml:summaryXml}],styles());
 }

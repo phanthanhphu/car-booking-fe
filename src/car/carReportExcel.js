@@ -137,13 +137,22 @@ export function buildCarReportExcel(rows,{language='en',statusLabel='ALL',search
 
 export { cell, col, row, dateSerial, ns, decl };
 export function singleSheetWorkbook(sheet,styleXml,title){
-  return zipStore({
-    '[Content_Types].xml':decl+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+  return multiSheetWorkbook([{name:title,xml:sheet}],styleXml);
+}
+export function multiSheetWorkbook(sheets,styleXml){
+  const list=sheets.filter(Boolean);
+  const overrides=list.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('');
+  const sheetNodes=list.map((s,i)=>`<sheet name="${xml(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('');
+  const sheetRels=list.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${rel}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('');
+  const files={
+    '[Content_Types].xml':decl+`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${overrides}</Types>`,
     '_rels/.rels':decl+`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    'xl/workbook.xml':decl+`<workbook xmlns="${ns}" xmlns:r="${rel}"><bookViews><workbookView/></bookViews><sheets><sheet name="${xml(title)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels':decl+`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`,
-    'xl/styles.xml':styleXml, 'xl/worksheets/sheet1.xml':sheet,
-  });
+    'xl/workbook.xml':decl+`<workbook xmlns="${ns}" xmlns:r="${rel}"><bookViews><workbookView/></bookViews><sheets>${sheetNodes}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels':decl+`<Relationships xmlns="${pkg}">${sheetRels}<Relationship Id="rId${list.length+1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml':styleXml
+  };
+  list.forEach((s,i)=>{files[`xl/worksheets/sheet${i+1}.xml`]=s.xml;});
+  return zipStore(files);
 }
 export function exportTimestamp(now = new Date()){
   const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(now);
@@ -161,6 +170,12 @@ export function allowanceFileName(language = 'vi', now = new Date()){
   return language === 'en'
     ? `BSL_Travel_Allowance_Report_${stamp}.xlsx`
     : `BSL_Bao_Cao_Cong_Tac_Phi_${stamp}.xlsx`;
+}
+export function driverSummaryFileName(language = 'vi', now = new Date()){
+  const stamp=exportTimestamp(now);
+  return language === 'en'
+    ? `BSL_Driver_Summary_Report_${stamp}.xlsx`
+    : `BSL_Tong_Hop_Chuyen_Di_Theo_Tai_Xe_${stamp}.xlsx`;
 }
 export function downloadCarReportExcel(rows,options){
   saveExcel(buildCarReportExcel(rows,options), reportFileName(options?.language));

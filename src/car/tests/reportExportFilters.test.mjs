@@ -40,8 +40,8 @@ assert.ok(!data.includes('Approved by (ID)'));
 assert.ok(!data.includes('Auto ended')); // backend never auto-finishes trips
 const page=readFileSync(new URL('../CarReportsPage.jsx',import.meta.url),'utf8');
 const table=readFileSync(new URL('../CarBookingTable.jsx',import.meta.url),'utf8');
-assert.ok(page.includes('downloadCarReportExcel(filtered,'));
-assert.ok(page.includes('filteredRows: filtered'));
+assert.ok(page.includes('buildDriverSummaryExcel(allowanceRows,'));
+assert.ok(page.includes('DriverSummaryTable'));
 assert.ok(table.includes('localFilters?.filteredRows ?? filterCarBookingRows'));
 assert.ok(table.includes('remote || localFilters || {}'));
 assert.match(reportFileName('en'),/^BSL_Trip_Statistics_Report_\d{8}_\d{4}\.xlsx$/);
