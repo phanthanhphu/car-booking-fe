@@ -46,16 +46,29 @@ export default function AddUserDialog({ open, onClose, onSave }) {
         <TextField label={uiText("Status")} select size="small" value={form.active ? 'ACTIVE' : 'DISABLED'} onChange={(e) => setForm((current) => ({ ...current, active: e.target.value === 'ACTIVE' }))}><MenuItem value="ACTIVE">{uiText("ACTIVE")}</MenuItem><MenuItem value="DISABLED">{uiText("DISABLED")}</MenuItem></TextField>
         <TextField label={uiText("Initial Password")} size="small" type={showPassword ? 'text' : 'password'} value={form.password} onChange={change('password')} error={Boolean(form.password) && !passwordValid} helperText={uiText(PASSWORD_POLICY.message)} autoComplete="new-password" InputProps={{ endAdornment: <InputAdornment position="end"><IconButton size="small" onClick={() => setShowPassword((v) => !v)}>{showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}</IconButton></InputAdornment> }} />
         <Button size="small" variant="outlined" startIcon={<AutoAwesomeOutlined />} onClick={generate} sx={{ alignSelf: 'start',justifySelf:'start' }}>{uiText("Generate Secure Password")}</Button>
-        <Box sx={{gridColumn:'1 / -1',border:'1px solid',borderColor:'divider',borderRadius:'4px',px:1.25,py:.75}}>
-          <FormControlLabel
-            control={<Switch size="small" disabled={isDefaultDashboardViewerRole(form.role)} checked={isDefaultDashboardViewerRole(form.role) || form.canViewAllDashboard === true} onChange={(e) => setForm((current) => ({ ...current, canViewAllDashboard: e.target.checked }))} />}
-            label={<Typography variant="body2" fontWeight={600}>{tr("View other users' dashboard & calendar (company-wide)", "Xem Dashboard & Lịch đặt xe của người khác (toàn công ty)")}</Typography>}
-          />
-          <Typography variant="caption" color="text.secondary" display="block">
-            {isDefaultDashboardViewerRole(form.role)
-              ? tr("Enabled by default for Admin, Car Dispatcher, and Car Booking Manager.", "Mặc định luôn bật cho Admin, Điều xe và Quản lý điều xe.")
-              : tr("When off, this user only sees their own (or managed) requests on Dashboard and Car Calendar.", "Khi tắt, người dùng này chỉ thấy các yêu cầu của chính mình (hoặc thuộc phạm vi duyệt) trên Dashboard và Lịch đặt xe.")}
-          </Typography>
+        <Box sx={{gridColumn:'1 / -1',border:'1px solid',borderColor:'divider',borderRadius:'4px',px:1.25,py:.75,display:'grid',gap:.75}}>
+          <Box>
+            <FormControlLabel
+              control={<Switch size="small" disabled={isDefaultDashboardViewerRole(form.role)} checked={isDefaultDashboardViewerRole(form.role) || form.canViewAllDashboard === true} onChange={(e) => setForm((current) => ({ ...current, canViewAllDashboard: e.target.checked }))} />}
+              label={<Typography variant="body2" fontWeight={600}>{tr("View other users' dashboard & calendar (company-wide)", "Xem Dashboard & Lịch đặt xe của người khác (toàn công ty)")}</Typography>}
+            />
+            <Typography variant="caption" color="text.secondary" display="block">
+              {isDefaultDashboardViewerRole(form.role)
+                ? tr("Enabled by default for Admin, Car Dispatcher, and Car Booking Manager.", "Mặc định luôn bật cho Admin, Điều xe và Quản lý điều xe.")
+                : tr("When off, this user only sees their own (or managed) requests on Dashboard and Car Calendar.", "Khi tắt, người dùng này chỉ thấy các yêu cầu của chính mình (hoặc thuộc phạm vi duyệt) trên Dashboard và Lịch đặt xe.")}
+            </Typography>
+          </Box>
+          <Box sx={{pt:.75,borderTop:'1px solid',borderColor:'divider'}}>
+            <FormControlLabel
+              control={<Switch size="small" disabled={form.role === 'ADMIN'} checked={form.role === 'ADMIN' || form.canManageSchedules === true} onChange={(e) => setForm((current) => ({ ...current, canManageSchedules: e.target.checked }))} />}
+              label={<Typography variant="body2" fontWeight={600}>{tr("Manage recurring schedules (Scheduler)", "Quản lý lịch định kỳ (Scheduler)")}</Typography>}
+            />
+            <Typography variant="caption" color="text.secondary" display="block">
+              {form.role === 'ADMIN'
+                ? tr("Enabled by default for Admin.", "Mặc định luôn bật cho Admin.")
+                : tr("When on, this user can access Schedule Management and manage weekly recurring trips.", "Khi bật, tài khoản này sẽ thấy và sử dụng được chức năng Quản lý lịch định kỳ.")}
+            </Typography>
+          </Box>
         </Box>
         <Typography variant="caption" color="text.secondary" sx={{gridColumn:'1 / -1'}}>{uiText("Local system account. Domain accounts are created on first successful Domain login.")}</Typography>
       </Box>

@@ -21,6 +21,7 @@ const toUiUser = (user) => user ? ({
   role: user.role,
   requestApprover: user.requestApprover === true,
   canViewAllDashboard: user.canViewAllDashboard === true,
+  canManageSchedules: user.canManageSchedules === true,
   active: user.enabled !== false,
   enabled: user.enabled !== false,
   initials: String(user.fullName || user.domainAccount || user.username || 'US').trim().split(/\s+/).slice(-2).map((part) => part[0]?.toUpperCase()).join('') || 'US'

@@ -1,4 +1,4 @@
-import { canManageCars, canReviewCars, canViewAllDashboard } from '../auth/roles.js';
+import { canManageCars, canReviewCars, canViewAllDashboard, canManageSchedules } from '../auth/roles.js';
 import { t as uiText, tr, roleLabel, useLanguage } from '../i18n/language';
 import './DesktopWorkspace.css';
 import LanguageSwitch from '../i18n/LanguageSwitch';
@@ -57,11 +57,11 @@ export default function DashboardLayout() {
   const navTitle = (path, fallback) => {
     if (!viewAllDashboard && path === '/dashboard') return tr('My Overview', 'Tổng quan của tôi');
     if (!viewAllDashboard && path === '/car-calendar') return tr('My Car Calendar', 'Lịch đặt xe của tôi');
-    if (canManageFleet && path === '/my-car-bookings') return tr('Car Requests', 'Yêu cầu đặt xe');
+    if (canManageCars(user) && path === '/my-car-bookings') return tr('Car Requests', 'Yêu cầu đặt xe');
     return uiText(fallback);
   };
   const bookingItems = useMemo(() => items.filter((x) => x.section === 'Booking' && (!x.roles || x.roles.includes(user?.role))), [user?.role]);
-  const managementItems = useMemo(() => items.filter(x => x.section === 'Management' && (x.path === '/manager-approvals' ? canReviewCars(user) : x.roles?.includes(user?.role))), [user]);
+  const managementItems = useMemo(() => items.filter(x => x.section === 'Management' && (x.path === '/car-schedules' ? canManageSchedules(user) : x.path === '/manager-approvals' ? canReviewCars(user) : x.roles?.includes(user?.role))), [user]);
   const adminItems = useMemo(() => items.filter((x) => x.section === 'Admin' && x.roles?.includes(user?.role)), [user?.role]);
 
   const navItem = (item) => {
@@ -138,7 +138,7 @@ export default function DashboardLayout() {
             </ListItemButton>
           ) : null}
           <Collapse in={!drawerOpen || managementOpen} timeout="auto" unmountOnExit={false}>
-            <List disablePadding>{canManageFleet ? <>{managementItems.filter(x=>['/manager-approvals','/car-assignments'].includes(x.path)).map(navItem)}{drawerOpen&&<Typography sx={{px:1.3,pt:.7,pb:.3,fontSize:11,fontWeight:700,color:'#B9CBD7',letterSpacing:1}}>{uiText("FLEET DIRECTORY")}</Typography>}{managementItems.filter(x=>['/vehicles','/drivers','/car-locations'].includes(x.path)).map(navItem)}{drawerOpen&&<Typography sx={{px:1.3,pt:.7,pb:.3,fontSize:11,fontWeight:700,color:'#B9CBD7',letterSpacing:1}}>{uiText("INSIGHTS")}</Typography>}{managementItems.filter(x=>x.path==='/car-reports').map(navItem)}</>:managementItems.map(navItem)}</List>
+            <List disablePadding>{canManageFleet ? <>{managementItems.filter(x=>['/manager-approvals','/car-assignments','/car-schedules'].includes(x.path)).map(navItem)}{drawerOpen&&<Typography sx={{px:1.3,pt:.7,pb:.3,fontSize:11,fontWeight:700,color:'#B9CBD7',letterSpacing:1}}>{uiText("FLEET DIRECTORY")}</Typography>}{managementItems.filter(x=>['/vehicles','/drivers','/car-locations'].includes(x.path)).map(navItem)}{drawerOpen&&<Typography sx={{px:1.3,pt:.7,pb:.3,fontSize:11,fontWeight:700,color:'#B9CBD7',letterSpacing:1}}>{uiText("INSIGHTS")}</Typography>}{managementItems.filter(x=>x.path==='/car-reports').map(navItem)}</>:managementItems.map(navItem)}</List>
           </Collapse>
         </> : null}
 

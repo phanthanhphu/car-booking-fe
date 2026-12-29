@@ -11,5 +11,6 @@ export const canEndCarTrip = user => canManageCars(user);
 export const canManageCars = user => hasRole(user, ...CAR_MANAGEMENT_ROLES);
 export const isDefaultDashboardViewerRole = role => CAR_MANAGEMENT_ROLES.includes(role);
 export const canViewAllDashboard = user => canManageCars(user) || (Boolean(user?.role && user.enabled!==false && user.active!==false) && user.canViewAllDashboard === true);
+export const canManageSchedules = user => hasRole(user, ROLES.ADMIN) || (Boolean(user?.role && user.enabled!==false && user.active!==false) && user.canManageSchedules === true);
 export const canReviewCars = user => hasRole(user, ROLES.ADMIN, ROLES.CAR_MANAGER) || (hasRole(user, ROLES.USER, ROLES.ROOM_MANAGER) && user.requestApprover === true);
 export const isReadOnlyViewer = (user) => hasRole(user, ROLES.VIEWER);
