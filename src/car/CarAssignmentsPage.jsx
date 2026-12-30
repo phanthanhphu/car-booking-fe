@@ -1,3 +1,4 @@
+import { canCreateDispatchRequest } from './dispatchRequestFlow.js';
 import TripProgress from './TripProgress';
 import {newestFirst} from './dispatchOrder.js';
 import {joinReasonText} from './joinReview.js';
@@ -555,7 +556,7 @@ export default function CarAssignmentsPage() {
         <MenuItem value="schedule">{tr('Latest pickup first','Lịch đi mới nhất')}</MenuItem>
         <MenuItem value="created">{tr('Newest requests first','Mới tạo')}</MenuItem>
       </TextField>
-      <Button size="small" variant="contained" onClick={()=>setSpecialOpen(true)} disabled={busy}>{tr("Special request","Đặt xe đặc biệt")}</Button>
+      {canCreateDispatchRequest(user)&&<Button size="small" variant="contained" onClick={()=>setSpecialOpen(true)} disabled={busy}>{tr("Special request","Đặt xe đặc biệt")}</Button>}
       {canReset&&<Button color="error" variant="outlined" size="small" startIcon={<DeleteSweepOutlined/>} disabled={busy||approval.busy||loading||refreshing||Boolean(actionModal||deleting||rescheduling||approvalDecision||endingKey||details)} onClick={()=>{setResetConfirm('');setResetError('');setResetOpen(true);}}>{uiText("Clear all test data")}</Button>}
       <ReloadButton loading={loading || refreshing || busy} onClick={()=>{refresh();loadResources();setHistoryRevision(n=>n+1);}}/>
     </Stack>}/>
@@ -681,7 +682,7 @@ export default function CarAssignmentsPage() {
         ]}/></TableActions>}/>}
     </CarPanel>
 
-    {specialOpen&&<NewCarRequestPage special onClose={()=>setSpecialOpen(false)} onSubmitted={()=>{setSpecialOpen(false);setTab(0);setSuccess(tr("Special request created; select resources.","Đã tạo yêu cầu đặc biệt; hãy bố trí xe và tài xế."));void refresh();}}/>}
+    {specialOpen&&canCreateDispatchRequest(user)&&<NewCarRequestPage special onClose={()=>setSpecialOpen(false)} onSubmitted={()=>{setSpecialOpen(false);setTab(0);setSuccess(tr("Special request created; select resources.","Đã tạo yêu cầu đặc biệt; hãy bố trí xe và tài xế."));void refresh();}}/>}
     {editing&&<NewCarRequestPage key={editing.id} editing={editing} onClose={()=>setEditing(null)} onSubmitted={requestEdited}/>}
     {deleting&&<DeleteRequestDialog booking={deleting} user={user} onClose={()=>setDeleting(null)} onCompleted={()=>{setDeleting(null);setDetails(null);setSelected([]);setSuccess("Request deleted successfully.");setHistoryRevision(n=>n+1);void refresh();}}/>}
     {rescheduling&&<RescheduleDialog booking={rescheduling} onClose={()=>setRescheduling(null)} onCompleted={()=>{setRescheduling(null);setDetails(null);setSuccess('Schedule updated successfully.');setHistoryRevision(n=>n+1);void refresh();}}/>}
