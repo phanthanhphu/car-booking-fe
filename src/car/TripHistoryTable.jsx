@@ -6,7 +6,7 @@ import {t as t,tr,useLanguage,paginationText,paginationAria} from '../i18n/langu
 import {EmptyTableRow} from '../components/EmptyTable';
 import {DetailsDialog,HistoryButton} from './CarBookingTable';
 import {carApi,CarStatus,dateText,statusLabels} from './CarShared';
-import {TableRoute} from './RouteDisplay';
+import {TableRoute,RouteStops} from './RouteDisplay';
 import {PurposeCell,TableActions} from './TableControls';
 import {PAGE_SIZES} from './pagination';
 import {displayPickup,displayArrival,journeyLegLabel,requestDisplayStatus} from './carTripUtils';
@@ -35,8 +35,8 @@ export default function TripHistoryTable({initialStatus='CLOSED',order,actions,t
   const last=Math.max(0,Math.ceil(data.totalElements/size)-1);
   useEffect(()=>{if(loaded&&page>last)setPage(last);},[loaded,last,page]);
   const labels={CLOSED:tr('Closed','Đã kết thúc'),ALL:t('All statuses'),WAITING:tr('Awaiting action','Chờ xử lý')};
-  const vehicle=b=>[b.assignedVehiclePlate||vehicles.find(v=>v.id===b.vehicleId)?.plateNumber,b.assignedVehicleName].filter(Boolean).join(' — ')||t('Not assigned');
-  const driver=b=>b.assignedDriverName||drivers.find(d=>d.id===b.driverId)?.fullName||t('Not assigned');
+  const vehicle=b=>[b.assignedVehiclePlate||vehicles.find(v=>v.id===b.vehicleId)?.plateNumber,b.assignedVehicleName].filter(Boolean).join(' — ')||tr('No vehicle assigned','Chưa phân xe');
+  const driver=b=>b.assignedDriverName||drivers.find(d=>d.id===b.driverId)?.fullName||tr('No driver assigned','Chưa phân tài xế');
   const crew=b=><>{vehicle(b)}<Typography variant="caption" display="block">{driver(b)}</Typography></>;
   const controls=(b,edit=null)=><TableActions wrap>
     <Tooltip title={t('View request details')}><IconButton size="small" aria-label={t('View request details')} onClick={()=>setDetails(b.id)}><InfoOutlined fontSize="small"/></IconButton></Tooltip>
@@ -46,7 +46,7 @@ export default function TripHistoryTable({initialStatus='CLOSED',order,actions,t
   const active=details&&rows.flatMap(r=>r.members).find(m=>m.id===details);
   return <Box className="desktop-data-table" sx={{minWidth:0}}>
     {error&&<Alert severity="error">{t(error)}</Alert>}
-    <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center" sx={{mb:.75}}>
+    <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center" sx={{pt:1.5,mb:.75}}>
       <TextField size="small" sx={{width:320,maxWidth:'100%'}} value={search} placeholder={tr('Route, requester, vehicle, driver…','Hành trình, người đặt, biển số, tài xế…')}
         inputProps={{maxLength:200,'aria-label':tr('Search trip history','Tìm lịch sử chuyến')}} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
       <TextField select size="small" sx={{minWidth:200}} value={status} label={t('Status')} onChange={e=>{setStatus(e.target.value);setPage(0);}}>
@@ -69,7 +69,7 @@ export default function TripHistoryTable({initialStatus='CLOSED',order,actions,t
                 <TableRow hover>
                   <TableCell>{current*size+i+1}</TableCell>
                   <TableCell><TableRoute pickup={r.pickup||tr('Multiple pickups','Nhiều điểm đón')} destination={r.destination||tr('Multiple destinations','Nhiều điểm trả')}/>
-                    {r.via&&<Typography variant="caption" display="block">{r.via}</Typography>}
+                    {r.via&&<RouteStops label={tr("Via","Qua")} stops={b.tripRoute.slice(1,-1).map(s=>s.name)}/>}
                     <Typography variant="caption">{r.leg?t(r.leg):t('Shared trip')} · </Typography>
                     {shared?<Button size="small" sx={{p:0}} aria-expanded={open} onClick={toggle} endIcon={open?<ExpandLessRounded/>:<ExpandMoreRounded/>}>
                       {r.members.length} {t('requests')} · {r.total} {t('pax')}</Button>:<Typography variant="caption">{r.total} {t('pax')}</Typography>}

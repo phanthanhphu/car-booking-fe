@@ -27,6 +27,24 @@ export function TableRoute({pickup,destination}) {
     {point(destination,LocationOnOutlined,'success.main')}
   </Box>;
 }
+export function RouteStops({stops, label}) {
+  if (!stops?.length) return null;
+  return <Box sx={{display:'flex',alignItems:'baseline',gap:.6,mt:.45,mb:.35,minWidth:0}}>
+    <Typography component="span" sx={{fontSize:'.75rem',color:'text.secondary',flexShrink:0}}>{label}:</Typography>
+    <Box component="ol" sx={{display:'flex',flexWrap:'wrap',gap:.5,listStyle:'none',p:0,m:0,minWidth:0}}>
+      {stops.map((stop,i)=>{
+        const {name,address}=splitLocation(stop);
+        const full=address?name+' — '+address:name;
+        return <Box component="li" key={i} title={full} aria-label={full}
+          sx={{display:'flex',alignItems:'baseline',gap:.5,maxWidth:'100%',px:.65,py:.15,
+            bgcolor:'action.hover',borderRadius:'4px',fontSize:'.75rem',lineHeight:1.45}}>
+          <Box component="span" sx={{color:'primary.main',fontWeight:700}}>{i+1}.</Box>
+          <Box component="span" sx={{minWidth:0,overflowWrap:'anywhere'}}>{name}</Box>
+        </Box>;
+      })}
+    </Box>
+  </Box>;
+}
 export function TableRouteMeta({leg,purpose}) {
   const value=[leg,purpose].filter(Boolean).join(' · ');
   return value?<Typography component="div" title={value} sx={{fontSize:'.72rem',fontWeight:400,color:'text.secondary',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',mt:.35,lineHeight:1.3}}>{value}</Typography>:null;

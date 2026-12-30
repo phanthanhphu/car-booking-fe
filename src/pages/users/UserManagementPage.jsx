@@ -79,7 +79,7 @@ export default function UserManagementPage() {
 
     <MainCard content={false} sx={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
       <Box sx={{ px: 1.5, pt: 1.2, borderBottom: '1px solid #E5ECF3' }}>
-        <Tabs value={sourceTab} onChange={(_, value) => setSourceTab(value)} sx={{ minHeight: 44 }}>
+        <Tabs variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile value={sourceTab} onChange={(_, value) => setSourceTab(value)} sx={{ minHeight: 44 }}>
           <Tab value="SYSTEM" icon={<BadgeOutlined sx={{ fontSize: 18 }} />} iconPosition="start" label={`${uiText("System Accounts")} (${systemUsers.length})`} sx={{ minHeight: 44, textTransform: 'none', fontWeight: 650 }} />
           <Tab value="DOMAIN" icon={<DomainVerificationOutlined sx={{ fontSize: 18 }} />} iconPosition="start" label={`${uiText("Domain Accounts")} (${domainUsers.length})`} sx={{ minHeight: 44, textTransform: 'none', fontWeight: 650 }} />
           <Tab value="EMPLOYEES" icon={<BadgeOutlined sx={{fontSize:18}}/>} iconPosition="start" label={tr("Employee directory","Danh mục nhân viên")} sx={{minHeight:44,textTransform:"none",fontWeight:650}} />
