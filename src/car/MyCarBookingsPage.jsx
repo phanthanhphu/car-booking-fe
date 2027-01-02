@@ -10,7 +10,7 @@ import EditOutlined from '@mui/icons-material/EditOutlined';
 import { tr, t as uiText, useLanguage } from '../i18n/language';
 import VehiclePhoto from './VehiclePhoto';
 import { Tabs, Tab } from '@mui/material';
-import { proposalExpired, journeyLegLabel, journeyTypeLabel, displayPickup, displayArrival } from './carTripUtils';
+import { proposalExpired, journeyLegLabel, journeyTypeLabel, displayPickup, pickupSortTime, displayArrival } from './carTripUtils';
 import { CompactRoute, DetailGrid } from './CompactDetails';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -71,7 +71,7 @@ export default function MyCarBookingsPage() {
   const canManageFleet = canManageCars(user);
   const { rows, loading, refreshing, error, setError, refresh } = useCarLoad(canManageFleet ? '/car-bookings/admin' : '/car-bookings/mine', {pollMs:5000});
   const sharedLoad=useCarLoad('/car-bookings/shared');
-  const sharedData=useMemo(()=>(Array.isArray(sharedLoad.rows)?sharedLoad.rows:[]).map(row=>({...row,sharedReadOnly:true,route:route(row),vehicle:vehicle(row),driver:(row.dispatchApprovalPending||row.dispatchDraft)?'-':row.assignedDriverName||'-'})),[sharedLoad.rows]);
+  const sharedData=useMemo(()=>(Array.isArray(sharedLoad.rows)?sharedLoad.rows:[]).map(row=>({...row,pickupSortTime:pickupSortTime(row),sharedReadOnly:true,route:route(row),vehicle:vehicle(row),driver:(row.dispatchApprovalPending||row.dispatchDraft)?'-':row.assignedDriverName||'-'})),[sharedLoad.rows]);
   const [searchParams, setSearchParams] = useSearchParams();
   const [editing,setEditing]=useState(null);
   const [viewId, setViewId] = useState(null);
@@ -80,9 +80,9 @@ export default function MyCarBookingsPage() {
   const submitLock = useRef(false);
   const [actionError, setActionError] = useState('');
   const [success, setSuccess] = useState(location.state?.submitted ? 'Your request was submitted to your Manager. Email will be sent when SMTP is configured.' : '');
-  const data = useMemo(() => (Array.isArray(rows) ? rows : []).map((row) => ({ ...row, ownerFilter: row.requesterId === user?.id ? 'MINE' : 'OTHERS', displayStatus: myRequestDisplayStatus(row), route: route(row), vehicle: vehicle(row), vehicleFilter: (row.dispatchApprovalPending||row.dispatchDraft)?'__unassigned__':row.vehicleId || row.assignedVehiclePlate || (vehicle(row) === '-' ? '__unassigned__' : vehicle(row)), driver: (row.dispatchApprovalPending||row.dispatchDraft)?'-':row.assignedDriverName || '-' })), [rows, user?.id]);
+  const data = useMemo(() => (Array.isArray(rows) ? rows : []).map((row) => ({ ...row, pickupSortTime: pickupSortTime(row), ownerFilter: row.requesterId === user?.id ? 'MINE' : 'OTHERS', displayStatus: myRequestDisplayStatus(row), route: route(row), vehicle: vehicle(row), vehicleFilter: (row.dispatchApprovalPending||row.dispatchDraft)?'__unassigned__':row.vehicleId || row.assignedVehiclePlate || (vehicle(row) === '-' ? '__unassigned__' : vehicle(row)), driver: (row.dispatchApprovalPending||row.dispatchDraft)?'-':row.assignedDriverName || '-' })), [rows, user?.id]);
   const vehicleOptions = useMemo(() => [...new Map(data.map((row) => [row.vehicleFilter, { value: row.vehicleFilter, label: row.vehicle === '-' ? 'Not assigned' : row.vehicle }])).values()].sort((a,b) => a.label.localeCompare(b.label)), [data]);
-  const upcoming=data.filter(r=>!r.dispatchApprovalPending&&!r.dispatchDraft&&['ASSIGNED','IN_PROGRESS'].includes(r.status)).sort((a,b)=>companyInstant(a.pickupAt)-companyInstant(b.pickupAt)).filter(r=>r.status==='IN_PROGRESS'||companyInstant(r.returnAt)>Date.now());
+  const upcoming=data.filter(r=>!r.dispatchApprovalPending&&!r.dispatchDraft&&['ASSIGNED','IN_PROGRESS'].includes(r.status)).sort((a,b)=>a.pickupSortTime-b.pickupSortTime).filter(r=>r.status==='IN_PROGRESS'||companyInstant(r.returnAt)>Date.now());
   const view = data.find((row) => row.id === viewId)||sharedData.find(row=>row.id===viewId);
   useEffect(() => {
     const id = searchParams.get('booking');
@@ -149,7 +149,7 @@ export default function MyCarBookingsPage() {
       <DataTable rows={upcoming} loading={loading} searchable={false} emptyMessage={uiText('No upcoming trips.')} tableMinWidth={1200} fixedLayout columns={[
         {key:'route',label:'Route',render:r=><Box><TableRoute pickup={r.pickupLocation} destination={r.destination}/><TableRouteMeta leg={uiText(journeyLegLabel(r))}/></Box>},
         {key:'purpose',label:'Reason / Purpose',width:155,render:r=><PurposeCell value={r.purpose}/>},
-        {key:'pickupAt',label:'Pickup Time',width:140,render:r=>formatDateTime(displayPickup(r))},
+        {key:'pickupSortTime',label:'Pickup Time',width:140,render:r=>formatDateTime(displayPickup(r))},
         {key:'returnAt',label:'Estimated arrival',width:140,render:r=>formatDateTime(displayArrival(r))},
         {key:'vehicle',label:'Car / Driver',width:175,render:r=><Stack direction="row" alignItems="center" gap={.5}>{r.vehicleId&&<VehiclePhoto booking={r} width={54} height={34}/>}<Box sx={{minWidth:0}}><Typography variant="body2">{r.vehicle}</Typography><Typography variant="caption" color="text.secondary">{r.driver}</Typography></Box></Stack>},
         {key:'passengers',label:'People',width:75,align:'center'},
@@ -171,7 +171,7 @@ export default function MyCarBookingsPage() {
           {key:"purpose",label:"Reason / Purpose",width:165,render:row=><PurposeCell value={row.purpose}/>},
           { key: 'vehicle', label: 'Car', width:100, cellSx:{overflowWrap:'break-word'} },
           { key: 'driver', label: 'Driver', width:100, cellSx:{overflowWrap:'break-word'} },
-          { key: 'pickupAt', label: 'Pickup Time', width:125, cellSx:{whiteSpace:'nowrap'}, render: (row) => formatDateTime(displayPickup(row)) },
+          { key: 'pickupSortTime', label: 'Pickup Time', width:125, cellSx:{whiteSpace:'nowrap'}, render: (row) => formatDateTime(displayPickup(row)) },
           { key: 'returnAt', label: 'Estimated arrival', width:145, cellSx:{whiteSpace:'nowrap'}, render: (row) => formatDateTime(displayArrival(row)) },
           { key: 'passengers', label: 'People', width:76, align: 'center' },
           { key: 'createdAt', label: 'Requested At', width:125, cellSx:{whiteSpace:'nowrap'}, render: (row) => formatDateTime(row.createdAt) },
@@ -184,7 +184,7 @@ export default function MyCarBookingsPage() {
       <Message error={sharedLoad.error}/>
       <DataTable loading={sharedLoad.loading} rows={sharedData} tableMinWidth={1340} fixedLayout searchFields={[{key:'route',label:'Route'},{key:'requesterName',label:'Requester'}]} columns={[
         {key:'route',label:'Route',render:r=><Button size="small" onClick={()=>setViewId(r.id)} sx={{p:0,width:'100%',minWidth:0,textTransform:'none',textAlign:'left',justifyContent:'flex-start'}}><TableRoute pickup={r.pickupLocation} destination={r.destination}/></Button>},
-        {key:'purpose',label:'Reason / Purpose',width:165,render:r=><PurposeCell value={r.purpose}/>},{key:'requesterName',label:'Requester',width:125},{key:'pickupAt',label:'Pickup Time',width:135,render:r=>formatDateTime(displayPickup(r))},{key:'returnAt',label:'Estimated arrival',width:145,render:r=>formatDateTime(displayArrival(r))},
+        {key:'purpose',label:'Reason / Purpose',width:165,render:r=><PurposeCell value={r.purpose}/>},{key:'requesterName',label:'Requester',width:125},{key:'pickupSortTime',label:'Pickup Time',width:135,render:r=>formatDateTime(displayPickup(r))},{key:'returnAt',label:'Estimated arrival',width:145,render:r=>formatDateTime(displayArrival(r))},
         {key:'vehicle',label:'Car',width:95},{key:'driver',label:'Driver',width:95},{key:'status',label:'Status',render:r=><CarStatus status={myRequestDisplayStatus(r)}/>},
         {key:'actions',label:'Actions',width:100,sortable:false,render:r=><Button size="small" onClick={()=>setViewId(r.id)}>{uiText('View')}</Button>}
       ]}/>

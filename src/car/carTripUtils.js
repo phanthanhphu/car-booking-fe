@@ -149,6 +149,11 @@ export const journeyKey = b => b.parentRequestId || b.id;
 export const journeyTypeLabel = b => isReturnLeg(b)||b?.roundTrip===true?'Round Trip':b?.roundTrip===false?'One Way':'Legacy trip';
 export const journeyLegLabel = b => isReturnLeg(b)?'Return leg':b.roundTrip===true?'Outbound leg':b.roundTrip===false?'One Way':'Legacy trip';
 export const showPickup = b => waitingForReturn(b)?(b.requestedPickupAt || b.preferredReturnAt):b.pickupAt;
+export function pickupSortTime(booking) {
+  const time = companyInstant(displayPickup(booking));
+  return Number.isFinite(time) ? time : Number.NEGATIVE_INFINITY;
+}
+
 export const displayPickup = b => (!b.dispatchDraft&&!b.dispatchApprovalPending&&b.plannedStops?.find(s=>s.key===stopKey({id:b.pickupLocationId,name:b.pickupLocation}))?.departureAt)||showPickup(b);
 export const displayArrival = b => (!b.dispatchDraft&&!b.dispatchApprovalPending&&b.plannedStops?.find(s=>s.key===stopKey({id:b.destinationId,name:b.destination}))?.arrivalAt)||showArrival(b);
 export const showArrival = b => waitingForReturn(b)|| (b.roundTrip!=null&&!b.assignedAt&&!['ASSIGNED','IN_PROGRESS','COMPLETED'].includes(b.status)&&!(b.advanceScheduledReturn===true&&b.requestedReturnAt))?null:b.returnAt;

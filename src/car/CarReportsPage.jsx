@@ -4,7 +4,7 @@ import { journeyKey, completedJourneys } from './carTripUtils';
 import { AdminMetrics } from './CarAdminVisual';
 import { AssignmentOutlined, CheckCircleOutlineOutlined, FilterAltOutlined } from '@mui/icons-material';
 import { useMemo, useState } from 'react';
-import { filterReport, optionsFor, resetFilters, allowanceTrips, eligible } from './reportData.js';
+import { filterReportDrivers, filterReport, optionsFor, resetFilters, allowanceTrips, eligible } from './reportData.js';
 import { buildAllowanceExcel } from './allowanceExcel.js';
 import { buildDriverSummaryExcel } from './driverSummaryReport.js';
 import CompanyDateField from '../components/CompanyDateField';
@@ -23,12 +23,13 @@ export default function CarReportsPage() {
   const { rows: locations } = useCarLoad('/car-locations?all=true');
   const { rows: policies, loading: policiesLoading, error: policiesError, refresh: refreshPolicies } = useCarLoad('/car-allowance-policies');
   const { rows: fleetVehicles } = useCarLoad('/car-resources/vehicles');
-  const { rows: fleetDrivers } = useCarLoad('/car-resources/drivers');
+  const { rows: allDrivers } = useCarLoad('/car-resources/drivers');
   const [tab, setTab] = useState(0);
   const [expenseDrafts, setExpenseDrafts] = useState({});
   const [editingTrip, setEditingTrip] = useState(null);
   const [filters,setFilters]=useState(resetFilters);
   const {search,from,to,vehicle,driver}=filters;
+  const fleetDrivers = useMemo(() => filterReportDrivers(allDrivers, driver), [allDrivers, driver]);
   const update=patch=>{
     setFilters(old=>({...old,...patch}));
     setExportError('');
@@ -107,7 +108,7 @@ export default function CarReportsPage() {
         exportAction={allowanceExportButton} drafts={expenseDrafts} setDrafts={setExpenseDrafts} onSaved={refresh} onEditTrip={setEditingTrip}/>}
       {tab===2&&<AllowanceDataTab policies={policies} loading={policiesLoading} error={policiesError} onChanged={refreshPolicies}/>}
     </CarPanel>
-    {editingTrip&&<CompletedCorrection booking={editingTrip} vehicles={fleetVehicles} drivers={fleetDrivers} locations={locations}
+    {editingTrip&&<CompletedCorrection booking={editingTrip} vehicles={fleetVehicles} drivers={allDrivers} locations={locations}
       onClose={()=>setEditingTrip(null)} onSaved={()=>{setEditingTrip(null);void refresh();}}/>}
   </Box>;
 }

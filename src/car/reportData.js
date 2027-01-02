@@ -13,6 +13,13 @@ function resourceKey(b, kind) {
   const [id,label] = resource(b,kind);
   return id ? 'id:'+id : label ? 'label:'+label : '';
 }
+export function filterReportDrivers(fleetDrivers, driver) {
+  if (!driver) return fleetDrivers;
+  return fleetDrivers.filter(({ id, fullName }) =>
+    driver.startsWith('id:') ? driver === 'id:' + id : driver === 'label:' + clean(fullName)
+  );
+}
+
 export function optionsFor(rows,kind) {
   const options = new Map();
   for (const b of rows) {
